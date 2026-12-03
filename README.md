@@ -1,24 +1,28 @@
 # speed-read
 
+English · [Русский](README.ru.md)
+
 Read a local Markdown file one word at a time. Each word appears around a fixed, highlighted letter so your eyes can stay in one place. Headings mark section boundaries, and a separate drawer keeps code, tables, and links available while you read. This technique is called rapid serial visual presentation (RSVP).
 
-[![Preview of a Markdown document playing in speed-read. Open the full MP4 demo.](docs/media/preview.gif)](https://github.com/Soothemysoul/speed-read/releases/download/v1.0.0/demo.mp4)
+[![Play the English demo: watch the reader run at 425–500 words per minute](docs/media/preview-en.gif)](https://soothemysoul.github.io/speed-read/media/demo-en.mp4)
+
+[Watch the 27-second walkthrough with English narration and captions](https://soothemysoul.github.io/speed-read/media/demo-en.mp4) · [Download the MP4](https://github.com/Soothemysoul/speed-read/releases/download/v1.1.0/demo-en.mp4)
 
 The reader interface and CLI messages are in Russian. You can play an English or Russian document in its original language. Optional AI adaptation rewrites technical Markdown as Russian prose.
 
 ## Read your first file
 
-Install the built CLI from the v1.0.0 GitHub Release with Node.js 22.18 or newer and npm. In a directory containing a Markdown file, run the following commands.
+Install the built CLI from the v1.1.0 GitHub Release with Node.js 22.18 or newer and npm. In a directory containing a Markdown file, run the following commands.
 
 ```sh
-npm install --global https://github.com/Soothemysoul/speed-read/releases/download/v1.0.0/speed-read-1.0.0.tgz
+npm install --global https://github.com/Soothemysoul/speed-read/releases/download/v1.1.0/speed-read-1.1.0.tgz
 sr README.md
 ```
 
 The CLI starts a local server and opens the reader in an Orca split if available, or in your default browser. Press **Space** to play or pause and **Up / Down** to adjust the speed.
 
 ```sh
-sr README.md --wpm 300
+sr README.md --wpm 425
 sr README.md --url-only
 sr --last
 sr stop
