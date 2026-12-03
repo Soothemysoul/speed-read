@@ -1,0 +1,25 @@
+{
+  // Сборка CLI `sr` + сервера в dist/ (npm run build:server-cli).
+  //
+  // Почему отдельный конфиг, а не tsconfig.json:
+  //  - корневой конфиг — это type-check SPA/исходников (module ESNext +
+  //    bundler-резолвер + allowImportingTsExtensions, noEmit);
+  //  - Node-скрипт должен эмититься в NodeNext-ESM: import-спецификаторы
+  //    `./app.ts` переписываются в `./app.js` (rewriteRelativeImportExtensions),
+  //    иначе dist/ не запустится на голом Node.
+  // Тесты в сборку не попадают — они не часть бинарника.
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "module": "NodeNext",
+    "moduleResolution": "NodeNext",
+    "allowImportingTsExtensions": true,
+    "rewriteRelativeImportExtensions": true,
+    "noEmit": false,
+    "declaration": false,
+    "sourceMap": false,
+    "outDir": "dist",
+    "rootDir": "src"
+  },
+  "include": ["src/cli", "src/server", "src/shared"],
+  "exclude": ["**/*.test.ts", "src/cli/test-helpers.ts"]
+}

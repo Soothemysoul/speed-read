@@ -1,0 +1,7 @@
+.superpowers/
+.playwright-mcp/
+node_modules/
+dist/
+coverage/
+*.log
+*.tgz

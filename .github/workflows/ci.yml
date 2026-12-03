@@ -1,0 +1,120 @@
+name: Build and release
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, synchronize, reopened, edited, ready_for_review]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+# New pushes to a pull request supersede the previous test run. Keep main CI
+# independent so that an old manual rerun never displaces a newer pending SHA.
+concurrency:
+  group: build-${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  ci:
+    name: CI
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
+        with:
+          node-version: 22.x
+          package-manager-cache: false
+      - run: npm ci
+      - name: Validate squash title
+        if: github.event_name == 'pull_request'
+        env:
+          PR_TITLE: ${{ github.event.pull_request.title }}
+        run: node .github/release/version.mjs title
+      - run: node --test .github/release/version.test.mjs
+      - run: npm run typecheck
+      - run: npm test
+      - name: Test installation from the built package
+        run: |
+          tarball=$(npm pack --silent)
+          install_dir=$(mktemp -d)
+          npm install --prefix "$install_dir" --omit=dev "$PWD/$tarball"
+          test -s "$install_dir/node_modules/speed-read/dist/web/index.html"
+          test -s "$install_dir/node_modules/speed-read/dist/web/THIRD-PARTY-LICENSES.md"
+          test -s "$install_dir/node_modules/speed-read/LICENSE"
+          test -s "$install_dir/node_modules/speed-read/THIRD_PARTY_NOTICES.md"
+          test -s "$install_dir/node_modules/speed-read/licenses/fonts/Golos-Text-OFL.txt"
+          test -s "$install_dir/node_modules/speed-read/licenses/fonts/IBM-Plex-Mono-OFL.txt"
+          SPEEDREAD_HOME="$install_dir/state" "$install_dir/node_modules/.bin/sr" --list
+      - name: OpenCode plugin
+        run: |
+          npm --prefix plugin-opencode ci
+          npm --prefix plugin-opencode run typecheck
+          npm --prefix plugin-opencode test
+      - name: Orca editor build and DOM regressions
+        run: |
+          npm --prefix plugin-orca run build
+          test -s plugin-orca/editor/dist/THIRD-PARTY-LICENSES.md
+          node plugin-orca/editor/editor.dom.regress.mjs
+          node plugin-orca/editor/adapt.dom.regress.mjs
+
+  release:
+    name: GitHub Release
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    needs: ci
+    concurrency:
+      group: publish-speed-read-main
+      queue: max
+    permissions:
+      contents: write
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
+        with:
+          node-version: 22.x
+          package-manager-cache: false
+      - name: Check that the tested SHA is still main
+        id: tip
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          main_sha=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq .object.sha)
+          if [[ "$main_sha" == "$GITHUB_SHA" ]]; then
+            echo 'current=true' >> "$GITHUB_OUTPUT"
+          else
+            echo "A newer main commit supersedes this run."
+          fi
+      - name: Plan release from main
+        id: plan
+        if: steps.tip.outputs.current == 'true'
+        run: |
+          npm ci
+          node .github/release/version.mjs
+      - name: Build versioned archive
+        if: steps.plan.outputs.tag != ''
+        env:
+          TAG: ${{ steps.plan.outputs.tag }}
+        run: |
+          npm version --no-git-tag-version --allow-same-version "${TAG#v}"
+          npm run build
+          npm pack
+      - name: Publish release and assets
+        if: steps.plan.outputs.tag != ''
+        env:
+          TAG: ${{ steps.plan.outputs.tag }}
+          PREVIOUS: ${{ steps.plan.outputs.previous }}
+          GH_TOKEN: ${{ github.token }}
+        run: bash .github/release/publish.sh

@@ -1,0 +1,23 @@
+name: Bug report
+description: Report a reproducible problem in the reader, CLI, or an integration.
+body:
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: Include the command and a small sample document if relevant. Use sample text that you can share publicly.
+    validations:
+      required: true
+  - type: textarea
+    id: outcome
+    attributes:
+      label: Expected and actual behavior
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: Environment
+      description: Include the release or commit, operating system, Node version, and browser or agent if relevant.
+    validations:
+      required: true
