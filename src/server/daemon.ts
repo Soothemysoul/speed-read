@@ -11,7 +11,7 @@ import { makeServer, writeFileAtomic, SERVER_VERSION, LOOPBACK_HOST } from './ap
  * Точка входа демона: `node src/server/daemon.ts`.
  *
  * Контракт для CLI (task 5):
- *  1. слушает 127.0.0.1 на случайном свободном порту (port 0);
+ *  1. слушает 127.0.0.1 на сохранённом порту (при первом старте порт выбирает ОС);
  *  2. кладёт `server.json` = {port, pid, version} в home;
  *  3. пишет в stdout ровно одну строку `{"port":N}` — по ней CLI понимает
  *     «демон готов»;
@@ -57,7 +57,7 @@ export function readState(home: string): ServerState | null {
   const ok =
     typeof port === 'number' &&
     Number.isInteger(port) &&
-    port > 0 &&
+    port > 0 && port <= 65535 &&
     typeof pid === 'number' &&
     Number.isInteger(pid) &&
     pid > 0 &&
@@ -161,8 +161,7 @@ function startSelfGc(home: string, server: http.Server): void {
 async function main(): Promise<void> {
   const home = resolveHome();
   fs.mkdirSync(home, { recursive: true });
-  // Serialize discovery and publication together. The HTTP listener keeps its
-  // OS-assigned port; followers can announce it only after state is durable.
+  // The startup lock covers discovery, binding and publication of the reader URL.
   const release = await lockStartup(home);
   let port: number;
   let reused = false;
@@ -175,7 +174,20 @@ async function main(): Promise<void> {
       port = recorded.port;
       reused = true;
     } else {
-      port = await listen(home);
+      const portFile = path.join(home, 'reader-port');
+      const saved = readReaderPort(portFile);
+      const preferred = saved ?? recorded?.port ?? 0;
+      try {
+        port = await listen(home, preferred);
+      } catch (error) {
+        if ((error as NodeJS.ErrnoException).code !== 'EADDRINUSE') throw error;
+        if (saved !== null) throw new Error(`порт читалки ${saved} занят; освободите его и повторите запуск`);
+        // A pre-upgrade state can point to an unrelated service. On migration
+        // only, establish the first durable address on an available port.
+        port = await listen(home, 0);
+      }
+      if (saved !== port) writeFileAtomic(portFile, String(port));
+      writeState(home, { port, pid: process.pid, version: SERVER_VERSION });
     }
   } finally {
     await release();
@@ -206,7 +218,38 @@ async function ownsPort(recorded: ServerState): Promise<boolean> {
   }
 }
 
-async function listen(home: string): Promise<number> {
+// Upgrading the CLI does not necessarily restart a healthy older daemon.
+// Save its address while the state still identifies the process we checked.
+export async function rememberReaderPort(home: string, owner: ServerState): Promise<void> {
+  const file = path.join(home, 'reader-port');
+  if (readReaderPort(file) !== null) return;
+  const release = await lockStartup(home);
+  try {
+    const current = readState(home);
+    if (current?.pid === owner.pid && current.port === owner.port && readReaderPort(file) === null) {
+      writeFileAtomic(file, String(owner.port));
+    }
+  } finally {
+    await release();
+  }
+}
+
+function readReaderPort(file: string): number | null {
+  let text: string;
+  try {
+    text = fs.readFileSync(file, 'utf8').trim();
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return null;
+    throw error;
+  }
+  const port = Number(text);
+  if (!/^\d+$/.test(text) || !Number.isInteger(port) || port < 1 || port > 65535) {
+    throw new Error(`некорректный сохранённый порт читалки в ${file}`);
+  }
+  return port;
+}
+
+async function listen(home: string, preferred: number): Promise<number> {
   const server = makeServer({ home, webRoot: resolveWebRoot() });
 
   // server.json — общее достояние home: убирает его тот, кто его записал.
@@ -215,14 +258,13 @@ async function listen(home: string): Promise<number> {
   // Чужой файл оставляем в покое: stale-разбор — дело CLI (task 5).
   await new Promise<void>((resolve, reject) => {
     server.once('error', reject);
-    server.listen(0, LOOPBACK_HOST, () => {
+    server.listen(preferred, LOOPBACK_HOST, () => {
       server.removeListener('error', reject);
       resolve();
     });
   });
   const { port } = server.address() as AddressInfo;
   const owner = { port, pid: process.pid, version: SERVER_VERSION };
-  writeState(home, owner);
   const stop = (): void => {
     server.close();
     void clearOwnedState(home, owner).then(() => process.exit(0), () => process.exit(1));
