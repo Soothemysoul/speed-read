@@ -96,8 +96,36 @@ npm install --global --prefix "$prefix" https://github.com/Soothemysoul/speed-re
 
 Use this full command path wherever the guide says `sr`, or add its directory to your user PATH. Используйте полный путь к команде вместо `sr` либо добавьте содержащий её каталог в пользовательский PATH.
 
-## Upgrade or uninstall / Обновление и удаление
+## Disable, enable or uninstall
 
-To upgrade a release installation, run `sr stop`, repeat the install command using the same prefix, then reopen a document. To remove the CLI, run `sr stop` followed by `npm uninstall --global speed-read` (add `--prefix` when applicable). To remove the optional assistant instructions, remove the installed `speed-read-inbox` directory if you no longer use it. If that directory is a link to a checkout, remove just the link. Your library and settings live in the separate [state directory](usage.md#local-storage).
+| What to tell your local assistant | Command | Result |
+| --- | --- | --- |
+| Turn off Speed Read | `sr disable` | Stops the reader and suspends document opens, agent publication and OpenCode capture in this profile. |
+| Turn Speed Read back on | `sr enable` | Allows reading and publication again. Open a file or run `sr library` when ready. |
+| Uninstall Speed Read | `sr uninstall` | Stops the reader and removes its global npm installation and managed agent skills. |
 
-Для обновления остановите сервер командой `sr stop`, повторите установку с прежним параметром `--prefix`, если он использовался, и откройте документ. Для удаления читалки выполните `sr stop`, затем `npm uninstall --global speed-read` с тем же каталогом установки. Если инструкции для агента больше не нужны, удалите установленную папку `speed-read-inbox`. Если это ссылка на рабочую копию, удалите только ссылку. Библиотека и настройки хранятся в отдельном [каталоге данных](usage.md#local-storage).
+`sr status` reports `enabled` or `disabled` without starting the server. `sr stop` just ends the current daemon. Use `sr disable` if it should stay off. With Speed Read disabled, saved links work again after you enable it and open the reader. A normal uninstall keeps your library, config, saved port and cached adaptations in the [state directory](usage.md#local-storage). Customized agent instructions are reported and preserved.
+
+Use the same CLI and prefix you installed. If you have an npm-linked checkout or multiple prefixes, identify the intended global installation with `npm ls --global --depth=0 --prefix "<prefix>" speed-read` and use `sr uninstall --prefix "<prefix>"` if needed. Removing an npm link leaves the source checkout intact. After uninstall, verify that the package is absent from that prefix; if your shell still resolves `sr`, check whether it belongs to another installation. To reinstall, repeat the install command and configure your assistant again. To upgrade an active installation, use `sr stop` followed by the install command with the original prefix. Run `sr setup --agent <name>` again to update your unmodified v1.2 skill. A custom agent profile set up by v1.2 needs its original profile environment variable during uninstall so the CLI can find it.
+
+## Как выключить, включить или удалить
+
+Скажите своему агенту **«Выключи скорочиталку»**, **«Включи скорочиталку обратно»** или **«Удали Speed Read»**. Агент с доступом к терминалу на вашем компьютере выполнит нужное действие. Вручную можно выполнить соответственно `sr disable`, `sr enable` или `sr uninstall`. В PowerShell используйте `sr.cmd`, если запуск `sr.ps1` заблокирован.
+
+Проверить состояние можно командой `sr status`: `disabled` означает, что читалка выключена, `enabled` — что ею можно пользоваться. После включения откройте файл или запустите `sr library`. Команда `sr stop` годится для разовой остановки сервера.
+
+Удаление сохраняет библиотеку, настройки и пользовательские правки навыков. Если использовали собственный npm-каталог, укажите его при необходимости: `sr uninstall --prefix "<каталог>"`. Команда снимает установленную через npm ссылку на исходники, а рабочая копия остаётся. Для повторной установки воспользуйтесь командой из начала инструкции.
+
+Если навык устанавливали версией 1.2, после обновления повторите `sr setup --agent <имя>`. Для старого навыка в нестандартном профиле запустите удаление с той же переменной окружения, которая задавала каталог профиля.
+
+## Manual integrations
+
+The current OpenCode capture plugin honors `sr disable` and `sr enable` for the same reader profile. Reload an older OpenCode session after updating the plugin. A separately installed offline Orca editor has its own enable switch in Orca?s plugin settings.
+
+The release installer does not create login tasks or edit existing agent instruction files. If you separately added an OpenCode plugin entry, an Orca development plugin, a login task/service, or custom publishing instructions, an uninstall request also means disconnecting those **specific** additions. Identify them by the actual plugin or executable path and user/profile. Remove only the matching entry and reload the affected client. The OpenCode guide shows the [configuration entry](../plugin-opencode/README.md); the Orca CLI can unload the specifically identified development folder with `orca plugin dev unload <dir>`. Leave unrelated plugins, tasks, configuration and checkout contents intact.
+
+Если интеграцию настраивали вручную, при удалении проверьте отдельный плагин OpenCode или Orca, инструкции агента и автозапуск в системе. Убирайте только запись, указывающую на установленный Speed Read, затем перезапустите соответствующий клиент. Обычная установка из релиза не создаёт системных заданий.
+
+**Older releases.** Check `sr --help`. For an older release without lifecycle commands, stop the reader and remove its verified global installation with `npm uninstall --global speed-read` (plus its original `--prefix` when applicable). Remove only an unmodified installed skill or its link; preserve custom files and source targets. For persistent disable, upgrade the existing release in its original prefix and run `sr disable`; for an old linked checkout use its normal development update process. If the CLI is already gone, verify the prefix and known integrations without reinstalling just to uninstall.
+
+**Старые версии.** Если в `sr --help` нет новых команд, остановите сервер командой `sr stop` и удалите проверенную установку через `npm uninstall --global speed-read` с исходным `--prefix`, если он использовался. Удалите только неизменённый установленный навык или ссылку на него. Для постоянного выключения старого релиза обновите его в прежнем каталоге и выполните `sr disable`. Исходную рабочую копию обновляйте принятым для неё способом.

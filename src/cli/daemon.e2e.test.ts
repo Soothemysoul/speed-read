@@ -9,6 +9,7 @@ import { ensureServer, stopServer, fetchRecent, baseUrlFor } from './ensure.ts';
 import { SERVER_VERSION } from '../server/app.ts';
 import { readState } from '../server/daemon.ts';
 import { main } from './index.ts';
+import { runDisable, runEnable } from './activation.ts';
 
 /**
  * e2e: CLI + НАСТОЯЩИЙ демон (spec §2.1 шаг 2 в живом процессе).
@@ -65,6 +66,31 @@ afterAll(() => {
 });
 
 describe('sr ↔ настоящий демон', () => {
+  it('disables the live reader and direct login startup until enabled, then reuses its port', async () => {
+    const deps = makeDeps();
+    const first = await ensureServer(deps);
+    notePid();
+    try {
+      expect(await runDisable(deps)).toBe(0);
+      expect(readState(home)).toBeNull();
+      await expect(fetch(first.baseUrl + '/health')).rejects.toThrow();
+      const login = spawnSync(process.execPath, [DAEMON], {
+        env: deps.env, timeout: 15_000, encoding: 'utf8', windowsHide: true,
+      });
+      expect(login.status, login.stderr).toBe(0);
+      expect(login.stdout).toBe('');
+      expect(readState(home)).toBeNull();
+      await expect(ensureServer(deps)).rejects.toThrow('sr enable');
+      expect(await runEnable(deps)).toBe(0);
+      expect(readState(home)).toBeNull();
+      expect((await ensureServer(deps)).port).toBe(first.port);
+      notePid();
+    } finally {
+      await runEnable(deps);
+      await stopServer(deps);
+      pid = null;
+    }
+  });
   it('восстанавливает осиротевшую стартовую блокировку и останавливает запущенный демон', async () => {
     const lockPath = path.join(home, 'startup.lock');
     fs.mkdirSync(lockPath);

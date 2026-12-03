@@ -13,6 +13,7 @@
  */
 import type { Plugin } from '@opencode/plugin';
 import lockfile from 'proper-lockfile';
+import { lstatSync } from 'node:fs';
 import { appendFile, link, mkdir, readFile, readdir, rename, rm, stat, writeFile } from 'node:fs/promises';
 import { createHash, randomUUID } from 'node:crypto';
 import os from 'node:os';
@@ -86,6 +87,32 @@ function resolveHome(env: NodeJS.ProcessEnv = process.env): string {
 
 function inboxDir(): string {
   return path.join(resolveHome(), 'inbox-auto');
+}
+
+// Keep this on-disk contract in sync with src/cli/activation.ts. The plugin
+// is distributed separately and may outlive individual CLI invocations.
+function enabledNow(): boolean {
+  try {
+    lstatSync(path.join(resolveHome(), 'disabled'));
+    return false;
+  } catch (err) {
+    return (err as NodeJS.ErrnoException).code === 'ENOENT';
+  }
+}
+
+async function whileEnabled(work: () => Promise<void>): Promise<void> {
+  if (!enabledNow()) return;
+  const home = resolveHome();
+  await mkdir(home, { recursive: true });
+  const release = await lockfile.lock(path.join(home, 'activation'), {
+    realpath: false, stale: 5_000,
+    retries: { retries: 500, minTimeout: 40, maxTimeout: 100 },
+  });
+  try {
+    if (enabledNow()) await work();
+  } finally {
+    await release();
+  }
 }
 
 /**
@@ -199,6 +226,7 @@ async function libraryBaseUrl(): Promise<string> {
 }
 
 async function fetchJson(url: string, init?: RequestInit): Promise<unknown> {
+  if (!enabledNow()) throw new Error('Speed Read is disabled');
   const res = await fetch(url, { ...init, signal: AbortSignal.timeout(FETCH_TIMEOUT_MS) });
   if (!res.ok) throw new Error(`${init?.method ?? 'GET'} ${url} → HTTP ${res.status}`);
   return (await res.json()) as unknown;
@@ -298,13 +326,16 @@ async function sweepPending(): Promise<void> {
     return; // каталога ещё нет — делать нечего
   }
   for (const name of names) {
+    if (!enabledNow()) return;
     if (!isPendingMdFile(name)) continue;
     const mdPath = path.join(inboxDir(), name);
-    try {
-      await pushFile(mdPath);
-    } catch (err) {
-      await probe({ ev: 'push', ok: false, file: mdPath, err: errorMessage(err) });
-    }
+    await whileEnabled(async () => {
+      try {
+        await pushFile(mdPath);
+      } catch (err) {
+        await probe({ ev: 'push', ok: false, file: mdPath, err: errorMessage(err) });
+      }
+    });
   }
 }
 
@@ -334,9 +365,11 @@ export default {
     // V2 shell.create.before has no session identity. Carry the prompt ID in
     // stored message metadata and expose the matching CLI flag to this model request.
     const promptHook = await ctx.session.hook('prompt', input => {
+      if (!enabledNow()) return;
       input.metadata = { ...input.metadata, speedReadUserMessageID: input.messageID };
     });
     const contextHook = await ctx.session.hook('context', input => {
+      if (!enabledNow()) return;
       const user = [...input.messages].reverse().find(message => message.role === 'user');
       const id = user?.metadata?.['speedReadUserMessageID'];
       if (typeof id !== 'string' || !id.startsWith('msg_')) return;
@@ -347,23 +380,28 @@ export default {
     });
 
     const handleIdle = async (event: unknown): Promise<void> => {
+      if (!enabledNow()) return;
       const sessionID = normalizeSessionID(event);
       if (!sessionID) return; // не поняли форму события — логировать нечего
-      await probe({ ev: 'idle', sessionID });
+      await whileEnabled(() => probe({ ev: 'idle', sessionID }));
 
       // ретраи пушей — ДО новой захват-работы
       await sweepPending();
+      if (!enabledNow()) return;
 
       const session = await ctx.session.get({ sessionID });
+      if (!enabledNow()) return;
       // Факты собираются от дешёвых к дорогим; решение всегда через decide().
       let facts: IdleFacts = { parentID: session.parentID !== undefined && session.parentID !== '' };
       let decision = decide(facts);
       if (decision.action === 'skip') {
-        await probe({ ev: 'skip', reason: decision.reason, sessionId: sessionID });
+        const reason = decision.reason;
+        await whileEnabled(() => probe({ ev: 'skip', reason, sessionId: sessionID }));
         return; // субагент — context() не дёргаем
       }
 
       const messages: ReadonlyArray<SessionMessageLike> = await ctx.session.context({ sessionID });
+      if (!enabledNow()) return;
       const reply: FinalReply | null = pickFinalReply(messages);
       const userID = [...messages].reverse().find(message => message.type === 'user')?.id;
       if (!userID) return;
@@ -398,15 +436,16 @@ export default {
 
       if (decision.action === 'skip') {
         if (decision.reason === 'self-pushed' && reply) markSeen(sourceId);
-        await probe({
+        const reason = decision.reason;
+        await whileEnabled(() => probe({
           ev: 'skip',
-          reason: decision.reason,
+          reason,
           sessionId: sessionID,
           words,
           minWords,
           messageID: reply?.messageID,
           agent: session.agent,
-        });
+        }));
         return;
       }
       if (!reply) return; // недостижимо: decide вернул capture ⇒ replyFound === true
@@ -415,18 +454,20 @@ export default {
       const titleRaw = (session.title ?? '').trim();
       const title = titleRaw !== '' ? titleRaw : `Ответ от ${isoDate}`;
       const dir = inboxDir();
-      await mkdir(dir, { recursive: true });
       const filePath = path.join(dir, `${sourceId.replace(':', '-')}.md`);
-      if (await exists(filePath)) return; // the sweep already handled this delivery
       const projectDir = session.location?.directory === ctx.location.directory
         ? ctx.location.project.canonical : session.location?.directory;
       const project = path.basename(projectDir ?? session.subpath ?? '') || 'opencode';
       const meta = newPushMeta(title, project, sourceId);
       // A sweep discovers .md only after its complete metadata is visible.
-      await writeAtomic(metaFilePath(filePath), JSON.stringify(meta), true);
-      await writeAtomic(filePath, buildMarkdown(title, reply.text), true);
-      markSeen(sourceId);
-      await pushFile(filePath);
+      await whileEnabled(async () => {
+        await mkdir(dir, { recursive: true });
+        if (await exists(filePath)) return; // the sweep already handled this delivery
+        await writeAtomic(metaFilePath(filePath), JSON.stringify(meta), true);
+        await writeAtomic(filePath, buildMarkdown(title, reply.text), true);
+        markSeen(sourceId);
+        await pushFile(filePath);
+      });
     };
 
     // Останавливаем for-await при выгрузке плагина: subscribe принимает AbortSignal.

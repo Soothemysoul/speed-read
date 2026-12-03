@@ -42,30 +42,53 @@ jobs:
       - run: node --test .github/release/version.test.mjs
       - run: npm run typecheck
       - run: npm test
-      - name: Test installation from the built package
+      - name: Install, disable, enable and uninstall the built package
         run: |
-          tarball=$(npm pack --silent)
+          tarball="$PWD/$(npm pack --silent)"
           install_dir=$(mktemp -d)
-          npm install --prefix "$install_dir" --omit=dev "$PWD/$tarball"
-          test -s "$install_dir/node_modules/speed-read/dist/web/index.html"
-          test -s "$install_dir/node_modules/speed-read/dist/web/THIRD-PARTY-LICENSES.md"
-          test -s "$install_dir/node_modules/speed-read/LICENSE"
-          test -s "$install_dir/node_modules/speed-read/THIRD_PARTY_NOTICES.md"
-          test -s "$install_dir/node_modules/speed-read/licenses/fonts/Golos-Text-OFL.txt"
-          test -s "$install_dir/node_modules/speed-read/licenses/fonts/IBM-Plex-Mono-OFL.txt"
-          sr="$install_dir/node_modules/.bin/sr"
-          export SPEEDREAD_HOME="$install_dir/state" CLAUDE_CONFIG_DIR="$install_dir/agent"
+          prefix="$install_dir/prefix"
+          export HOME="$install_dir/home" SPEEDREAD_HOME="$install_dir/state"
+          export CLAUDE_CONFIG_DIR="$HOME/.claude" CODEX_HOME="$HOME/.codex"
+          export OPENCODE_CONFIG_DIR="$HOME/.config/opencode" PI_CODING_AGENT_DIR="$HOME/.pi/agent"
+          mkdir -p "$HOME"
+          npm install --global --prefix "$prefix" --omit=dev "$tarball"
+          package="$(npm root --global --prefix "$prefix")/speed-read"
+          sr="$prefix/bin/sr"
+          for file in dist/web/index.html dist/web/THIRD-PARTY-LICENSES.md LICENSE THIRD_PARTY_NOTICES.md licenses/fonts/Golos-Text-OFL.txt licenses/fonts/IBM-Plex-Mono-OFL.txt; do
+            test -s "$package/$file"
+          done
           "$sr" --version
+          test "$("$sr" status)" = enabled
           "$sr" setup --agent claude
           "$sr" setup --agent claude
-          cmp skills/speed-read-inbox/SKILL.md "$CLAUDE_CONFIG_DIR/skills/speed-read-inbox/SKILL.md"
+          skill="$CLAUDE_CONFIG_DIR/skills/speed-read-inbox/SKILL.md"
+          cmp skills/speed-read-inbox/SKILL.md "$skill"
           cd "$install_dir"
-          trap '"$sr" stop' EXIT
+          trap 'if [[ -x "$sr" ]]; then "$sr" stop; fi' EXIT
           printf '%s\n' '# First read' 'A local reading test.' > hello.md
           url=$("$sr" hello.md --url-only)
           [[ "$url" == http://127.0.0.1:*/#/read?file=* ]]
-          curl -fsS "${url%%/#*}/health" > /dev/null
-          curl -fsS --get --data-urlencode "path=$PWD/hello.md" "${url%%/#*}/api/doc" | grep -F 'A local reading test.'
+          base="${url%%/#*}"
+          curl -fsS "$base/health" > /dev/null
+          curl -fsS --get --data-urlencode "path=$PWD/hello.md" "$base/api/doc" | grep -F 'A local reading test.'
+          "$sr" inbox push hello.md --kind answer --adapted --no-open
+          "$sr" disable
+          test "$("$sr" status)" = disabled
+          if "$sr" hello.md --url-only || "$sr" inbox push hello.md --no-open; then exit 1; fi
+          "$sr" enable
+          test "$("$sr" status)" = enabled
+          test "$("$sr" hello.md --url-only)" = "$url"
+          cp "$SPEEDREAD_HOME/library/index.json" before-uninstall.json
+          "$sr" uninstall
+          test ! -e "$sr"
+          test ! -L "$sr"
+          test ! -e "$package"
+          test ! -e "$skill"
+          cmp before-uninstall.json "$SPEEDREAD_HOME/library/index.json"
+          grep -F 'A local reading test.' hello.md
+          npm install --global --prefix "$prefix" --omit=dev "$tarball"
+          test "$("$sr" status)" = enabled
+          "$sr" inbox list --json | grep -F 'First read'
       - name: OpenCode plugin
         run: |
           npm --prefix plugin-opencode ci
