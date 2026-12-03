@@ -44,4 +44,3 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     appendFileSync(process.env.GITHUB_OUTPUT, 'tag=' + tag + '\nprevious=' + (previous || '') + '\n');
   }
 }
-

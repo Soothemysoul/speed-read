@@ -114,12 +114,23 @@ process.on('unhandledRejection', (err) => errors.push(`unhandledRejection: ${err
 
 // в Орка-кадре process нет — убираем на время импорта (регресс blank-screen)
 const nodeProcess = globalThis.process;
+// React registers the editor's hotkeys in a passive effect after mounting.
+// The first keypress must wait for this separately scheduled task on slow CI.
+const keyboardReady = Promise.withResolvers();
+const addListener = w.addEventListener;
+w.addEventListener = function (type, ...args) {
+  addListener.call(this, type, ...args);
+  if (type === 'keydown') keyboardReady.resolve();
+};
+const readyTimeout = setTimeout(() => keyboardReady.reject(new Error('Editor keyboard handler did not mount')), 10_000);
 delete globalThis.process;
 try {
   await import(BUNDLE.href);
-  await new Promise((r) => setTimeout(r, 250));
+  await keyboardReady.promise;
 } finally {
   globalThis.process = nodeProcess;
+  clearTimeout(readyTimeout);
+  w.addEventListener = addListener;
 }
 
 const d = w.document;

@@ -25,6 +25,7 @@ export default defineConfig({
   // и без глобала, голых process.platform/nextTick в бандле нет.
   define: { 'process.env.NODE_ENV': JSON.stringify('production') },
   build: {
+    license: { fileName: 'THIRD-PARTY-LICENSES.md' },
     target: 'es2022',
     outDir: 'dist',
     emptyOutDir: true,

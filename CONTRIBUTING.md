@@ -31,4 +31,13 @@ For the Orca editor, build its bundle with `npm --prefix plugin-orca run build` 
 
 Use a Conventional Commit title such as `fix(reader): restore the last word after a pause` or `feat(cli): add a library filter`. The pull request title becomes the squash commit subject on `main`. Keep the branch focused and wait for the required GitHub Actions check named **CI** to pass before merging.
 
-Maintainers squash-merge approved changes into `main` and publish tagged GitHub Releases. Tags follow Semantic Versioning as `vMAJOR.MINOR.PATCH`, with a patch for compatible fixes, a minor version for compatible features, and a major version for breaking changes. GitHub Releases is the distribution channel. There is no npm registry publishing step. [Releases](https://github.com/Soothemysoul/speed-read/releases)
+Squash-merge changes through a pull request. After the merged commit passes CI on `main`, GitHub Actions examines the commits since the last release. It chooses the highest applicable version bump.
+
+| Change in a commit | Release |
+| --- | --- |
+| `fix:`, `perf:`, or `revert:` | Patch |
+| `feat:` | Minor |
+| A `!` after the type or scope, or a `BREAKING CHANGE:` footer | Major |
+| Only documentation, tests, CI, chores, styles, or internal refactoring | No release |
+
+The workflow creates the `vMAJOR.MINOR.PATCH` tag and publishes release notes and an installable CLI archive on [GitHub Releases](https://github.com/Soothemysoul/speed-read/releases). Package installation uses that archive directly. Maintainers can rerun a failed workflow from the Actions tab. Released tags are protected against updates and deletion.

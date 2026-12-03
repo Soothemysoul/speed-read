@@ -10,10 +10,14 @@ on:
 permissions:
   contents: read
 
-# Serialize main from the start of CI. A newer pending push includes all
-# unreleased commits. A rerun also verifies that its SHA is still main's tip.
+defaults:
+  run:
+    shell: bash
+
+# New pushes to a pull request supersede the previous test run. Keep main CI
+# independent so that an old manual rerun never displaces a newer pending SHA.
 concurrency:
-  group: build-${{ github.workflow }}-${{ github.ref }}
+  group: build-${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
@@ -44,9 +48,11 @@ jobs:
           install_dir=$(mktemp -d)
           npm install --prefix "$install_dir" --omit=dev "$PWD/$tarball"
           test -s "$install_dir/node_modules/speed-read/dist/web/index.html"
+          test -s "$install_dir/node_modules/speed-read/dist/web/THIRD-PARTY-LICENSES.md"
           test -s "$install_dir/node_modules/speed-read/LICENSE"
           test -s "$install_dir/node_modules/speed-read/THIRD_PARTY_NOTICES.md"
-          test -d "$install_dir/node_modules/speed-read/licenses/fonts"
+          test -s "$install_dir/node_modules/speed-read/licenses/fonts/Golos-Text-OFL.txt"
+          test -s "$install_dir/node_modules/speed-read/licenses/fonts/IBM-Plex-Mono-OFL.txt"
           SPEEDREAD_HOME="$install_dir/state" "$install_dir/node_modules/.bin/sr" --list
       - name: OpenCode plugin
         run: |
@@ -56,6 +62,7 @@ jobs:
       - name: Orca editor build and DOM regressions
         run: |
           npm --prefix plugin-orca run build
+          test -s plugin-orca/editor/dist/THIRD-PARTY-LICENSES.md
           node plugin-orca/editor/editor.dom.regress.mjs
           node plugin-orca/editor/adapt.dom.regress.mjs
 
@@ -63,6 +70,9 @@ jobs:
     name: GitHub Release
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
     needs: ci
+    concurrency:
+      group: publish-speed-read-main
+      queue: max
     permissions:
       contents: write
     runs-on: ubuntu-latest
@@ -76,14 +86,21 @@ jobs:
         with:
           node-version: 22.x
           package-manager-cache: false
+      - name: Check that the tested SHA is still main
+        id: tip
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          main_sha=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq .object.sha)
+          if [[ "$main_sha" == "$GITHUB_SHA" ]]; then
+            echo 'current=true' >> "$GITHUB_OUTPUT"
+          else
+            echo "A newer main commit supersedes this run."
+          fi
       - name: Plan release from main
         id: plan
+        if: steps.tip.outputs.current == 'true'
         run: |
-          main_sha=$(git ls-remote --exit-code origin refs/heads/main | cut -f1)
-          if [[ "$main_sha" != "$GITHUB_SHA" ]]; then
-            echo "A newer main commit supersedes this run."
-            exit 0
-          fi
           npm ci
           node .github/release/version.mjs
       - name: Build versioned archive
@@ -101,4 +118,3 @@ jobs:
           PREVIOUS: ${{ steps.plan.outputs.previous }}
           GH_TOKEN: ${{ github.token }}
         run: bash .github/release/publish.sh
-

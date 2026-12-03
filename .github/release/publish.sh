@@ -19,4 +19,3 @@ assets=("speed-read-${TAG#v}.tgz")
 if [[ "$TAG" == v1.0.0 ]]; then assets+=(docs/media/demo.mp4); fi
 gh release upload "$draft" "${assets[@]}"
 gh release edit "$draft" --tag "$TAG" --target "$GITHUB_SHA" --draft=false --latest
-

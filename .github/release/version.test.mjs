@@ -23,4 +23,3 @@ test('checked PR titles fit squash commit parsing', () => {
   for (const title of ['feat(cli)!: replace command', 'fix: restore reader', 'docs(readme): add a demo']) assert.ok(validTitle(title));
   for (const title of ['', 'fix: ', 'fix(): broken', 'docs only', 'feat: line\nbreak']) assert.equal(validTitle(title), false);
 });
-
