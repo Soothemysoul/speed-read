@@ -1,0 +1,15 @@
+{
+  // Typecheck SPA: jsx react-jsx + DOM-либы; остальное наследует корневой
+  // tsconfig.json (strict, bundler-резолвер, noEmit). src/web исключён из
+  // корневого конфига — там Node-код без DOM; сюда наоборот, src/web +
+  // src/shared (контракт маршрутов, общий с CLI; transitive-импорты вроде
+  // src/cli/index.ts проверяются и здесь).
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "lib": ["ES2022", "DOM", "DOM.Iterable"],
+    "jsx": "react-jsx"
+  },
+  "include": ["src/web", "src/shared"],
+  // exclude наследуется от extends (там ["src/web"]) — обнуляем, иначе include пуст.
+  "exclude": []
+}

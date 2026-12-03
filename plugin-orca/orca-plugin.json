@@ -1,0 +1,46 @@
+{
+  "$schema": "https://raw.githubusercontent.com/stablyai/orca/main/docs/schemas/plugins/orca-plugin.v2.schema.json",
+  "manifestVersion": 2,
+  "id": "speed-read",
+  "name": "Скорочтение",
+  "version": "0.1.0",
+  "description": "Скорочтение: RSVP-читалка для markdown-файлов во вкладке редактора + команды палитры, печатающие sr --last в терминал активного workspace.",
+  "engines": {
+    "orca": ">=1.4.248"
+  },
+  "execution": "trusted-worker",
+  "pluginApi": 1,
+  "main": "src/worker.ts",
+  "contributes": {
+    "commands": [
+      {
+        "id": "speed-read.last",
+        "title": "Скорочтение: последний документ",
+        "when": "workspace"
+      },
+      {
+        "id": "speed-read.last-adapted",
+        "title": "Скорочтение: последний (адаптировано)",
+        "when": "workspace"
+      }
+    ],
+    "customEditors": [
+      {
+        "id": "speed-read-md",
+        "title": "Скорочтение",
+        "extensions": [".md", ".markdown", ".mdown"],
+        "entry": "editor/index.html",
+        "priority": "option",
+        "frame": "isolated"
+      }
+    ]
+  },
+  "capabilities": [
+    {
+      "kind": "workspace:read"
+    },
+    {
+      "kind": "terminal:send"
+    }
+  ]
+}

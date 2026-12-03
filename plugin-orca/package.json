@@ -1,0 +1,12 @@
+{
+  "name": "speed-read-orca-editor",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "description": "Сборка бандла customEditor (RSVP-читалка) для плагина speed-read. Dev-зависимости (react, react-dom, unified/remark, vite) резолвятся из node_modules корня репозитория.",
+  "scripts": {
+    "build": "vite build",
+    "typecheck": "tsc -p ."
+  },
+  "license": "MIT"
+}

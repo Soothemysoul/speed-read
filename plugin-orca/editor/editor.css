@@ -1,0 +1,179 @@
+/*
+ * Обвязка RSVP-редактора. ВЕСЬ хром (header/секция/прогресс/футер/панель
+ * настроек/сцена) рисуют реюзнутые Chrome.tsx и Stage.tsx — их CSS приезжает
+ * в бандле собственными <style>. Здесь остаются только:
+ *  - self-hosted шрифты (те же woff2, что у SPA: src/web/fonts.ts) — кадр
+ *    грузит их относительным URL из папки плагина (сеть закрыта);
+ *  - фон кадра по палитре (токены --bg..--amber кладёт theme.applyPalette на
+ *    <html>, фолбэки — палитра A: чёрной дыры нет даже если палитра не легла);
+ *  - поправки макета под маленький таб (колонка min(100%,var(--appw,900px)))
+ *    — переопределение Chrome CSS более специфичным селектором,
+ *    БЕЗ копирования его разметки.
+ */
+
+@font-face { font-family: 'IBM Plex Mono'; font-style: normal; font-weight: 500; font-display: swap;
+  src: url('./fonts/ibm-plex-mono-500-cyrillic.woff2') format('woff2');
+  unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116; }
+@font-face { font-family: 'IBM Plex Mono'; font-style: normal; font-weight: 500; font-display: swap;
+  src: url('./fonts/ibm-plex-mono-500-latin.woff2') format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+@font-face { font-family: 'IBM Plex Mono'; font-style: normal; font-weight: 700; font-display: swap;
+  src: url('./fonts/ibm-plex-mono-700-cyrillic.woff2') format('woff2');
+  unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116; }
+@font-face { font-family: 'IBM Plex Mono'; font-style: normal; font-weight: 700; font-display: swap;
+  src: url('./fonts/ibm-plex-mono-700-latin.woff2') format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+@font-face { font-family: 'Golos Text'; font-style: normal; font-weight: 400 700; font-display: swap;
+  src: url('./fonts/golos-text-400-700-cyrillic.woff2') format('woff2');
+  unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116; }
+@font-face { font-family: 'Golos Text'; font-style: normal; font-weight: 400 700; font-display: swap;
+  src: url('./fonts/golos-text-400-700-latin.woff2') format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+
+html {
+  color-scheme: dark;
+  /*
+   * Chrome.tsx: min-height: calc(100vh - var(--chrome-min-offset, 70px)).
+   * Фолбэк 70px — body-паддинги SPA (PAGE_SHELL_CSS 20px сверху + 50px снизу);
+   * в нашем кадре body без паддингов, и чужие 70px раздували .chrome над
+   * вьюпортом низкого таба — хедер уезжал за край (живая приёмка 2026-11-13).
+   * 24px — стартовый отступ сверху: при контенте выше вьюпорта safe center
+   * (Chrome.tsx) прижимает карточку к началу; страница при этом НЕ скроллится
+   * (html/body overflow:hidden — требование владельца 2026-11-15 v4, пин §7).
+   */
+  --chrome-min-offset: 24px;
+}
+html[data-theme='light'] { color-scheme: light; }
+html, body { margin: 0; height: 100%; overflow: hidden; }
+/*
+ * Модель box-паритетов с SPA: PAGE_SHELL_CSS (src/web/App.tsx) и prototype-v6
+ * несут *{box-sizing:border-box;margin:0}, и весь реюзнутый CSS (Chrome/Stage/
+ * Drawers) написан под неё. В кадре редактора её не было — 1px рамка .app
+ * поверх ширины min(100%, --appw) в content-box выступала за вьюпорт узкого
+ * таба на 2px → горизонтальный скролл документа (живая приёмка 2026-11-14,
+ * артефакт 4). Причина — в ширине карточки, поэтому лечим модель боксов,
+ * а не маскируем overflow-x:hidden.
+ */
+*{box-sizing:border-box;margin:0}
+/* НИКАКОГО DOCUMENT-СКРОЛЛА (требование владельца 2026-11-15 v4, пин §7):
+   html/body overflow:hidden — страница не скроллится никогда; drawer — fixed
+   sheet в portal на body (DRAWER_CSS бандла), контент скроллится ВНУТРИ панели;
+   высокая в низком окне карточка прижимается safe center'ом (Chrome.tsx). */
+body {
+  background: var(--bg, #12151c);
+  color: var(--text, #eef2f6);
+  font-family: 'Golos Text', system-ui, sans-serif;
+}
+#root { min-height: 100%; }
+
+/*
+ * Колонка читалки: Orca-таб обычно шире, чем нужно сцене, — тот же механизм,
+ * что у SPA (.app в Chrome.tsx: min(92vw,var(--appw,900px))), но кап — ширина
+ * таба: min(100%, var(--appw,900px)). --appw кладёт инлайном реюзнутый Chrome
+ * на корне .chrome (settings.panelWidth, приёмка 2026-11-13), поэтому пресеты
+ * с panelWidth работают и здесь: колонка НЕ шире таба и сжимается, когда
+ * пользователь сузил панель. Переопределение — БОЛЕЕ специфичным селектором
+ * (.chrome .app), чем базовое правило Chrome (<style> которого инжектится
+ * ПОЗЖЕ этой ссылки): порядок в каскаде не спасает, специфичность — спасает.
+ */
+.chrome .app { width: min(100%, var(--appw, 900px)); }
+
+/*
+ * Находка живой приёмки (2026-11-12), инвариант из editor.dom.regress:
+ * рельсы/фит считают геометрию от бокса сцены, а не от слова — .stage обязан
+ * иметь стабильную ширину 100% карточки (в SPA так же: block-ребёнок .app).
+ */
+.chrome .app > .stage { width: 100%; }
+
+/*
+ * Сегмент двухрежимного чтения («Как есть» / «Адаптировано») — строка под
+ * header (слот headerNote Chrome). Компактно, токенами палитры (theme.ts),
+ * с fallback'ами: обвязка читаема, даже если палитра не легла на <html>.
+ */
+.mode-bar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 6px 14px;
+  font-size: 11.5px;
+  background: var(--panel, #1a1f29);
+  border-bottom: 1px dashed var(--line, #2a3140);
+}
+.mode-seg {
+  font: inherit;
+  padding: 3px 12px;
+  border-radius: 999px;
+  border: 1px solid var(--line, #2a3140);
+  background: var(--bg, #12151c);
+  color: var(--dim, #8b97a8);
+  cursor: pointer;
+}
+.mode-seg:hover:not(:disabled) {
+  color: var(--text, #eef2f6);
+  border-color: var(--dim, #8b97a8);
+}
+.mode-seg[data-active='true'] {
+  color: var(--text, #eef2f6);
+  border-color: var(--prog, #7fd1ae);
+  background: var(--panel, #1a1f29);
+}
+.mode-seg:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+.mode-error {
+  color: var(--amber, #d9a441);
+}
+
+/*
+ * fix-приёмка 2026-11-15 v4 (fixed sheet): drawer — БОЛЬШЕ НЕ ребёнок карточки:
+ * DrawerPanel реюзнутого Drawers.tsx портальится в document.body и стоит fixed
+ * от нижнего края карточки (+6px, инлайн top из measure()) до низа вьюпорта,
+ * контент скроллится внутри (overflow-y:auto). editor.css про .drawer НЕ знает
+ * (ни `.chrome .app > .drawer{...}` из ae6ef8e, ни :has-якоря ec079cf — оба
+ * под анти-пинами editor.dom.regress §6c): geometry карточки постоянна,
+ * открытие/закрытие/смена таба панель сцены не двигают.
+ *  - .app — flex-колонка с КАПОМ (не height): max-height = высота кадра по
+ *    той же формуле, что min-height .chrome в Chrome.tsx (--chrome-min-offset)
+ *    — защита кадра от переполнения (ОСТАВЛЯЕМ); overflow-y на .app НЕ вешаем:
+ *    карточка — не scroll-контейнер, document-скролл запрещён (см. html/body
+ *    выше), весь внутренний скролл живёт в drawer-панели;
+ *  - ряды карточки не сжимаются (flex:0 0 auto).
+ * Pinned: editor.dom.regress.mjs §6c (CSS-пины + анти-пины), §7 (overflow:hidden).
+ */
+.chrome .app{display:flex;flex-direction:column;max-height:calc(100vh - var(--chrome-min-offset,24px))}
+.chrome .app > *{flex:0 0 auto}
+
+/*
+ * «Театр» (находка живой приёмки 2026-11-13): во время чтения всё тонет,
+ * кроме верхней сегмент-панели — .mode-bar обязана тонироваться послойно
+ * с .adapt-note из Chrome.tsx (там она не перечислена, а Chrome не трогаем:
+ * селектор живёт здесь, в editor.css, `.theater` — класс на корне Chrome).
+ * dim opacity .32 / saturate .4 / transition .35s; hover И focus-within
+ * будят: под димпом нельзя потерять кликабельную активную кнопку сегмента
+ * (тот же контракт, что у .adapt-note с её кнопкой «оригинал»); при
+ * prefers-reduced-motion — без перехода.
+ */
+.theater .mode-bar { opacity: .32; filter: saturate(.4); transition: .35s; }
+.theater .mode-bar:hover,
+.theater .mode-bar:focus-within { opacity: 1; filter: saturate(1); }
+@media (prefers-reduced-motion: reduce) {
+  .theater .mode-bar { transition: none; }
+}
+
+/*
+ * Тост embedded-safe open (живая приёмка 2026-11-15): клик по ссылке в табе
+ * «Ссылки» копирует url в буфер (окно изолировано — <a target>/window.open
+ * блокируются фреймом), отклик — строка-бейдж в headerNote-рядy (внутри
+ * .chrome → токены палитры достаются; layout карточки не трогает).
+ */
+.copy-toast {
+  padding: 2px 10px;
+  border: 1px solid var(--line, #2a3140);
+  border-radius: 12px;
+  background: var(--panel, #1a1f29);
+  color: var(--prog, #7fd1ae);
+  font-size: 11.5px;
+  white-space: nowrap;
+}

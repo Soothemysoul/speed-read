@@ -1,0 +1,18 @@
+{
+  // Worker + RSVP-редактор (editor/*.tsx) против сгенерированных orca-typings.
+  // jsx react-jsx и DOM-либы наследуются из .orca/types/tsconfig.json; здесь —
+  // React как jsxImportSource (у Орки он зарезервирован под components-панели)
+  // и include редакторских исходников.
+  "extends": "./.orca/types/tsconfig.json",
+  "compilerOptions": {
+    "jsxImportSource": "react",
+    "skipLibCheck": true,
+    "lib": ["ES2022", "DOM", "DOM.Iterable"],
+    // node:fs/os/path/crypto в worker-мосте (src/adapt.ts): @types/node живёт в
+    // корневых node_modules — добавляем их в typeRoots рядом с .orca/types
+    // (базовый `typeRoots: ["."]` сам бы «node» не нашёл).
+    "typeRoots": [".orca/types", "../node_modules/@types"],
+    "types": ["node", "orca", "orca-host", "orca-frame", "orca-worker", "orca-services", "orca-testing"]
+  },
+  "include": ["src", "editor"]
+}

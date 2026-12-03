@@ -1,0 +1,22 @@
+{
+  // Самостоятельный конфиг пакета plugin-opencode: корневые tsconfig'и репо
+  // этого каталога не видят (у них include: ["src", "test"]), пакет живёт отдельно.
+  // Плагин не бандлится: OpenCode грузит index.ts напрямую, поэтому noEmit +
+  // allowImportingTsExtensions (импорты с явным «.ts», как в корне репо).
+  // Рантайм-импорт "@opencode/plugin" резолвится хостом; dev-зависимость нужна
+  // только для типов (Plugin.Context, формы событий/сообщений V2).
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "allowImportingTsExtensions": true,
+    "strict": true,
+    "noUncheckedIndexedAccess": true,
+    "skipLibCheck": true,
+    "noEmit": true,
+    "types": ["node"],
+    "lib": ["ES2022"],
+    "rootDir": "."
+  },
+  "include": ["index.ts", "src"]
+}
