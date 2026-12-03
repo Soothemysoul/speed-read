@@ -1,5 +1,5 @@
 import fs from 'node:fs';
-import { rememberReaderPort, readState, clearOwnedState, startupLockPath, STARTUP_RECOVERY_MS, type ServerState } from '../server/daemon.ts';
+import { rememberReaderPort, readState, clearOwnedState, startupLockPath, STARTUP_RECOVERY_MS, DISABLED_MESSAGE, isDisabled, type ServerState } from '../server/daemon.ts';
 import { SERVER_VERSION, LOOPBACK_HOST, type RecentEntry } from '../server/app.ts';
 import {
   daemonEntryNeedsBuild,
@@ -72,15 +72,19 @@ function requestSignal(): AbortSignal | undefined {
 }
 
 /** null — демона там нет: сеть, не-200, битый JSON, чужой ответ. */
-async function health(deps: CliDeps, port: number, failOnTimeout = false): Promise<HealthInfo | null> {
+async function health(deps: CliDeps, port: number, strict = false): Promise<HealthInfo | null> {
   const signal = requestSignal();
   let body: unknown;
   try {
     const res = await deps.fetch(`${baseUrlFor(port)}/health`, { signal });
+    if (strict && res.status >= 500) {
+      throw new EnsureError(`/health returned HTTP ${res.status} on port ${port}; retry when the daemon responds`);
+    }
     if (!res.ok) return null;
     body = await res.json();
   } catch (error) {
-    if (failOnTimeout && (signal?.aborted || (error instanceof Error && error.name === 'TimeoutError'))) {
+    if (error instanceof EnsureError) throw error;
+    if (strict && (signal?.aborted || (error instanceof Error && error.name === 'TimeoutError'))) {
       throw new EnsureError(`демон не ответил на /health за ${REQUEST_TIMEOUT_MS} мс (порт ${port})`);
     }
     return null;
@@ -214,11 +218,23 @@ function reason(e: unknown): string {
  * @throws EnsureError, если демона нельзя ни переиспользовать, ни запустить.
  */
 export async function ensureServer(deps: CliDeps): Promise<EnsureResult> {
+  assertEnabled(deps.home);
+  const result = await ensureActiveServer(deps);
+  assertEnabled(deps.home);
+  return result;
+}
+
+function assertEnabled(home: string): void {
+  if (isDisabled(home)) throw new EnsureError(DISABLED_MESSAGE);
+}
+
+async function ensureActiveServer(deps: CliDeps): Promise<EnsureResult> {
   const recorded = readState(deps.home);
   if (recorded) {
     const live = await health(deps, recorded.port, true);
     if (live && live.pid === recorded.pid) {
       await rememberReaderPort(deps.home, recorded);
+      assertEnabled(deps.home);
       if (live.version === SERVER_VERSION) {
         return { baseUrl: baseUrlFor(recorded.port), port: recorded.port, spawned: false };
       }
@@ -244,6 +260,7 @@ export async function ensureServer(deps: CliDeps): Promise<EnsureResult> {
   const budgetMs = deps.ensureBudgetMs ??
     (ENSURE_BUDGET_MS + (fs.existsSync(startupLockPath(deps.home)) ? STARTUP_RECOVERY_MS : 0));
   const deadlineMs = deps.now() + budgetMs;
+  assertEnabled(deps.home);
   const cwd = deps.ensureHome();
   let child: ReturnType<CliDeps['spawn']>;
   try {

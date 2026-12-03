@@ -16,6 +16,8 @@ import { ensureServer, stopServer, type EnsureResult } from './ensure.ts';
 import { openOrca, openSystemBrowser } from './open.ts';
 import { LIBRARY_KINDS, runInboxList, runInboxPush, runInboxRm, runLibrary } from './inbox.ts';
 import { SETUP_AGENTS, runSetup, type SetupAgent } from './setup.ts';
+import { runDisable, runEnable, runStatus } from './activation.ts';
+import { runUninstall } from './uninstall.ts';
 import {
   ADAPT_VALUE,
   FLOW_VALUE,
@@ -268,6 +270,27 @@ export async function main(argv: readonly string[], deps: CliDeps): Promise<numb
     .description('install the speed-read-inbox skill for your agent')
     .addOption(new Option('--agent <name>', 'agent client').choices([...SETUP_AGENTS]).makeOptionMandatory())
     .action((opts: { agent: SetupAgent }) => runSetup(opts.agent, deps));
+
+  program
+    .command('status')
+    .description('показать, включено ли чтение для текущего профиля')
+    .action(() => { code = runStatus(deps); });
+
+  program
+    .command('disable')
+    .description('выключить чтение и остановить сервер до команды sr enable')
+    .action(async () => { code = await runDisable(deps); });
+
+  program
+    .command('enable')
+    .description('разрешить запуск читалки и публикацию ответов')
+    .action(async () => { code = await runEnable(deps); });
+
+  program
+    .command('uninstall')
+    .description('удалить установленную читалку и её навыки, сохранив библиотеку')
+    .option('--prefix <directory>', 'npm prefix этой установки')
+    .action(async (opts: { prefix?: string }) => { code = await runUninstall(deps, opts.prefix); });
 
   program
     .command('stop')

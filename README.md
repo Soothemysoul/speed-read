@@ -46,6 +46,10 @@ To use this checkout’s CLI from any directory, run `npm link` once from the re
 
 Open `.md`, `.markdown`, `.mdown`, or `.txt` files up to 2 MiB. The browser remembers your reading position. In settings (`⚙`), you can change punctuation timing, choose which headings interrupt playback, and save layouts for different screen sizes. [Reader controls and settings](docs/usage.md#reading-controls)
 
+## Turn it off or uninstall it
+
+Tell your local assistant **“Turn off Speed Read”** to pause reading and agent captures. **“Turn Speed Read back on”** resumes them. **“Uninstall Speed Read”** removes the installed CLI and its managed skills. Your saved library and settings are kept. You can also run `sr disable`, `sr enable`, or `sr uninstall` yourself. [Disable and uninstall guide](docs/install.md#disable-enable-or-uninstall)
+
 ## Keep a reading library
 
 Save a copy of a document, including an agent answer or a specification, and reopen it even after moving the original. This example files the README for reading as written and prints a direct link to the saved copy.

@@ -79,6 +79,33 @@ const STARTUP_STALE_MS = 2_000;
 export const STARTUP_RECOVERY_MS = STARTUP_STALE_MS + 1_000;
 export const startupLockPath = (home: string): string => path.join(home, 'startup.lock');
 
+export function isDisabled(home: string): boolean {
+  try {
+    fs.lstatSync(path.join(home, 'disabled'));
+    return true;
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return false;
+    throw error;
+  }
+}
+
+export const DISABLED_MESSAGE = 'Speed Read is disabled. Run sr enable to resume.';
+
+export async function setDisabled(home: string, disabled: boolean): Promise<void> {
+  // A daemon already starting must publish its identity before disable tries to stop it.
+  const release = await lockStartup(home);
+  try {
+    const file = path.join(home, 'disabled');
+    if (disabled) {
+      if (!isDisabled(home)) fs.writeFileSync(file, '', { flag: 'wx', mode: 0o600 });
+    } else {
+      fs.rmSync(file, { force: true });
+    }
+  } finally {
+    await release();
+  }
+}
+
 function lockStartup(home: string): Promise<() => Promise<void>> {
   return lockfile.lock(home, {
     lockfilePath: startupLockPath(home),
@@ -166,6 +193,8 @@ async function main(): Promise<void> {
   let port: number;
   let reused = false;
   try {
+    // Login services may run this entry point directly. A disabled start is a clean exit.
+    if (isDisabled(home)) return;
     const recorded = readState(home);
     if (recorded && await ownsPort(recorded)) {
       if (recorded.version !== SERVER_VERSION) {
