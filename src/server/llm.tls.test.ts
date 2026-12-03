@@ -1,24 +1,25 @@
-import { describe, it, expect } from 'vitest';
-import fs from 'node:fs';
+import { beforeAll, describe, it, expect } from 'vitest';
 import http from 'node:http';
 import https from 'node:https';
-import path from 'node:path';
-import { fileURLToPath } from 'node:url';
 import type { AddressInfo } from 'node:net';
+import { createLoopbackCertificate } from '../../test/loopback-certificate.ts';
 import { chatCompletion, LlmError, makeTlsLlmFetch, type LlmRequestInit, type LlmResponseLike } from './llm.ts';
 
 /**
  * TLS для корпоративных gateway (живая приёмка плана 4): self-signed chain
  * роняет node:fetch с SELF_SIGNED_CERT_IN_CHAIN, а NODE_EXTRA_CA_CERTS
- * помогает только до старта процесса. Здесь — ЧЕСТНЫЙ самоподписанный
- * https-сервер на фикстурах fixtures/tls/ (openssl, CN=localhost,
- * SAN 127.0.0.1, срок 10 лет; приватные ключи тестовые, не боевые).
+ * помогает только до старта процесса. Для каждого прогона создаём
+ * самоподписанный сертификат HTTPS-сервера и независимый сертификат.
  */
 
-const FIX = path.resolve(fileURLToPath(import.meta.url), '..', 'fixtures', 'tls');
-const cert = fs.readFileSync(path.join(FIX, 'server-cert.pem'));
-const key = fs.readFileSync(path.join(FIX, 'server-key.pem'));
-const otherCert = fs.readFileSync(path.join(FIX, 'other-cert.pem')); // не относящийся CA
+let cert: Buffer;
+let key: Buffer;
+let otherCert: Buffer;
+
+beforeAll(() => {
+  ({ cert, key } = createLoopbackCertificate());
+  otherCert = createLoopbackCertificate().cert;
+});
 
 const base = {
   model: 'qwen-max',
