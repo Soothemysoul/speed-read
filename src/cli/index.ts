@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 import fs from 'node:fs';
+import { createRequire } from 'node:module';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { Command, Option, InvalidArgumentError, type CommanderError } from 'commander';
@@ -14,6 +15,7 @@ import { defaultDeps, type CliDeps } from './deps.ts';
 import { ensureServer, stopServer, type EnsureResult } from './ensure.ts';
 import { openOrca, openSystemBrowser } from './open.ts';
 import { LIBRARY_KINDS, runInboxList, runInboxPush, runInboxRm, runLibrary } from './inbox.ts';
+import { SETUP_AGENTS, runSetup, type SetupAgent } from './setup.ts';
 import {
   ADAPT_VALUE,
   FLOW_VALUE,
@@ -201,8 +203,10 @@ function parseWpm(value: string): number {
  */
 export async function main(argv: readonly string[], deps: CliDeps): Promise<number> {
   let code = 0;
+  const { version } = createRequire(import.meta.url)('../../package.json') as { version: string };
 
   const program = new Command('sr')
+    .version(version)
     .description(
       'Быстрое чтение markdown: документ открывается панелью справа от терминала Орки',
     )
@@ -258,6 +262,12 @@ export async function main(argv: readonly string[], deps: CliDeps): Promise<numb
         deps,
       );
     });
+
+  program
+    .command('setup')
+    .description('install the speed-read-inbox skill for your agent')
+    .addOption(new Option('--agent <name>', 'agent client').choices([...SETUP_AGENTS]).makeOptionMandatory())
+    .action((opts: { agent: SetupAgent }) => runSetup(opts.agent, deps));
 
   program
     .command('stop')

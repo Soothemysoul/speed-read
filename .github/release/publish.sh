@@ -15,6 +15,8 @@ if gh release view "$draft" --json isDraft --jq .isDraft > "$RUNNER_TEMP/draft-s
   gh release delete "$draft" --yes
 fi
 gh release create "$draft" --draft --target "$GITHUB_SHA" --title "$TAG" --notes-file "$notes"
-assets=("speed-read-${TAG#v}.tgz" docs/media/demo-en.mp4 docs/media/demo-ru.mp4)
+archive="speed-read-${TAG#v}.tgz"
+cp "$archive" speed-read.tgz
+assets=("$archive" speed-read.tgz docs/media/demo-en.mp4 docs/media/demo-ru.mp4)
 gh release upload "$draft" "${assets[@]}"
 gh release edit "$draft" --tag "$TAG" --target "$GITHUB_SHA" --draft=false --latest

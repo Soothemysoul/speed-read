@@ -4,31 +4,31 @@ English · [Русский](README.ru.md)
 
 Read a local Markdown file one word at a time. Each word appears around a fixed, highlighted letter so your eyes can stay in one place. Headings mark section boundaries, and a separate drawer keeps code, tables, and links available while you read. This technique is called rapid serial visual presentation (RSVP).
 
-[![Play the English demo: watch the reader run at 425–500 words per minute](docs/media/preview-en.gif)](https://soothemysoul.github.io/speed-read/media/demo-en.mp4)
+[![Play the English demo: watch the reader run at 425–500 words per minute](docs/media/preview-en.gif)](https://soothemysoul.github.io/speed-read/media/demo-en.mp4?voice=af_heart)
 
-[Watch the 27-second walkthrough with English narration and captions](https://soothemysoul.github.io/speed-read/media/demo-en.mp4) · [Download the MP4](https://github.com/Soothemysoul/speed-read/releases/download/v1.1.0/demo-en.mp4)
+[Watch the 27-second walkthrough with English narration and captions](https://soothemysoul.github.io/speed-read/media/demo-en.mp4?voice=af_heart) · [Download the MP4](https://github.com/Soothemysoul/speed-read/releases/latest/download/demo-en.mp4)
+
+English narration uses the American English voice `af_heart` from [Hexgrad’s Kokoro‑82M](https://huggingface.co/hexgrad/Kokoro-82M). [Audio credits](THIRD_PARTY_NOTICES.md#english-demo-narration)
 
 The reader interface and CLI messages are in Russian. You can play an English or Russian document in its original language. Optional AI adaptation rewrites technical Markdown as Russian prose.
 
 ## Read your first file
 
-Install the built CLI from the v1.1.1 GitHub Release with Node.js 22.18 or newer and npm. In a directory containing a Markdown file, run the following commands.
+With a local coding assistant, paste this request into its chat:
 
-```sh
-npm install --global https://github.com/Soothemysoul/speed-read/releases/download/v1.1.1/speed-read-1.1.1.tgz
-sr README.md
+```text
+Install and configure Speed Read for me: https://github.com/Soothemysoul/speed-read
 ```
 
-The CLI starts a local server and opens the reader in an Orca split if available, or in your default browser. Press **Space** to play or pause and **Up / Down** to adjust the speed.
+Or install it yourself with Node.js 22.18 or newer and npm:
 
 ```sh
-sr README.md --wpm 425
-sr README.md --url-only
-sr --last
-sr stop
+npm install --global https://github.com/Soothemysoul/speed-read/releases/latest/download/speed-read.tgz
 ```
 
-For later versions, use the package attached to the corresponding [GitHub Release](https://github.com/Soothemysoul/speed-read/releases).
+Run `sr "notes.md"` with the path to your own Markdown file. The CLI starts a local server and opens the reader in Orca or your default browser. Press **Space** to play or pause and **↑ / ↓** to adjust the speed. Reading the original requires no model or API key. [Install guide and first sample document](docs/install.md) · [Plain-text guide for agents](https://raw.githubusercontent.com/Soothemysoul/speed-read/main/docs/install.md)
+
+To let a coding assistant save answers to the reading library, run `sr setup --agent codex`. For Claude Code, OpenCode or Pi, replace `codex` with `claude`, `opencode` or `pi`.
 
 ### Build from source
 
