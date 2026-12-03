@@ -4,8 +4,8 @@ import http from 'node:http';
 import https from 'node:https';
 import os from 'node:os';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
 import type { AddressInfo } from 'node:net';
+import { createLoopbackCertificate } from '../../test/loopback-certificate.ts';
 import { makeServer, LOOPBACK_HOST } from './app.ts';
 import { defaultLlmFetch, type LlmFetch, type LlmRequestInit, type LlmResponseLike } from './llm.ts';
 import { makeLlmTransportFactory, TRANSPORT_CACHE_CAP, type ProfileTlsSpec } from './transport.ts';
@@ -18,8 +18,8 @@ import { makeLlmTransportFactory, TRANSPORT_CACHE_CAP, type ProfileTlsSpec } fro
  * per-profile resolution в app.ts (смена активного профиля hot-reload'ом).
  */
 
-const FIX = path.resolve(fileURLToPath(import.meta.url), '..', 'fixtures', 'tls');
-const cert = fs.readFileSync(path.join(FIX, 'server-cert.pem'));
+let tls: ReturnType<typeof createLoopbackCertificate>;
+let certPath: string;
 
 const echoHandler: http.RequestListener = (req, res) => {
   let data = '';
@@ -37,7 +37,7 @@ interface Started {
 }
 
 async function startSelfSigned(): Promise<Started> {
-  const server = https.createServer({ cert, key: fs.readFileSync(path.join(FIX, 'server-key.pem')) }, echoHandler);
+  const server = https.createServer(tls, echoHandler);
   await new Promise<void>((r) => server.listen(0, '127.0.0.1', r));
   const port = (server.address() as AddressInfo).port;
   return {
@@ -90,7 +90,7 @@ describe('makeLlmTransportFactory — транспорт на запрос из 
     const s = await startSelfSigned();
     try {
       const factory = makeLlmTransportFactory({ warn: () => {} });
-      const f = factory({ baseUrl: s.origin, ca: path.join(FIX, 'server-cert.pem') });
+      const f = factory({ baseUrl: s.origin, ca: certPath });
       const res = await f(`${s.origin}/chat/completions`, postInit());
       expect(res.status).toBe(200);
       expect(JSON.parse(await res.text()).choices[0].message.content).toBe('ok');
@@ -158,6 +158,9 @@ let webRoot: string;
 
 beforeAll(() => {
   tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'sr-transport-'));
+  tls = createLoopbackCertificate();
+  certPath = path.join(tmp, 'server-cert.pem');
+  fs.writeFileSync(certPath, tls.cert);
   webRoot = path.join(tmp, 'web');
   fs.mkdirSync(webRoot, { recursive: true });
   fs.writeFileSync(path.join(webRoot, 'index.html'), '<!doctype html><title>sr</title>');
