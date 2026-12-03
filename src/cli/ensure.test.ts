@@ -70,6 +70,13 @@ describe('ensureServer: живой демон переиспользуется',
     expect(kills).toEqual([]); // живой СВОЙ демон не убивается
   });
 
+  it('remembers the address of a live pre-upgrade daemon before returning its URL', async () => {
+    const deps = testDeps({ fetch: makeFetch(() => healthBody(999)).fetch });
+    putState(deps.home, { port: 4321, pid: 999 });
+    await ensureServer(deps);
+    expect(fs.readFileSync(path.join(deps.home, 'reader-port'), 'utf8')).toBe('4321');
+  });
+
   it('порт занят чужим процессом (pid в /health другой) → спавним свой', async () => {
     const deps0 = testDeps();
     putState(deps0.home, { port: 4321, pid: 999 });

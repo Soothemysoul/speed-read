@@ -1,5 +1,5 @@
 import fs from 'node:fs';
-import { readState, clearOwnedState, startupLockPath, STARTUP_RECOVERY_MS, type ServerState } from '../server/daemon.ts';
+import { rememberReaderPort, readState, clearOwnedState, startupLockPath, STARTUP_RECOVERY_MS, type ServerState } from '../server/daemon.ts';
 import { SERVER_VERSION, LOOPBACK_HOST, type RecentEntry } from '../server/app.ts';
 import {
   daemonEntryNeedsBuild,
@@ -218,6 +218,7 @@ export async function ensureServer(deps: CliDeps): Promise<EnsureResult> {
   if (recorded) {
     const live = await health(deps, recorded.port, true);
     if (live && live.pid === recorded.pid) {
+      await rememberReaderPort(deps.home, recorded);
       if (live.version === SERVER_VERSION) {
         return { baseUrl: baseUrlFor(recorded.port), port: recorded.port, spawned: false };
       }
@@ -379,6 +380,7 @@ export async function stopServer(deps: CliDeps): Promise<StopResult> {
     };
   }
 
+  await rememberReaderPort(deps.home, state);
   if (deps.platform === 'win32') {
     const r = deps.spawnSync('taskkill', ['/PID', String(state.pid), '/F']);
     // taskkill возвращает управление до того, как процесс вычищен из таблицы —

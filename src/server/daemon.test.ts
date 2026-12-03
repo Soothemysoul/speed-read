@@ -271,6 +271,48 @@ describe('daemon.ts', () => {
     }
   });
 
+  it('preserves the previous link after a crash and a subsequent clean restart', async () => {
+    const home = path.join(tmp, 'stable-links');
+    const previous = http.createServer();
+    await new Promise<void>(resolve => previous.listen(0, LOOPBACK_HOST, resolve));
+    const port = (previous.address() as AddressInfo).port;
+    await new Promise<void>(resolve => previous.close(() => resolve()));
+    writeState(home, { pid: 12345, port, version: SERVER_VERSION });
+    const first = spawnDaemon(home);
+    try {
+      expect(await first.port).toBe(port);
+    } finally {
+      await stop(first.child);
+    }
+    expect(readState(home)).toBeNull();
+    const restarted = spawnDaemon(home);
+    try {
+      expect(await restarted.port).toBe(port);
+      const response = await fetch(`http://${LOOPBACK_HOST}:${port}/health`);
+      expect(await response.json()).toMatchObject({ pid: restarted.child.pid });
+    } finally {
+      await stop(restarted.child);
+    }
+  });
+
+  it('keeps the saved port if another listener occupies it', async () => {
+    const home = path.join(tmp, 'stable-links-busy');
+    fs.mkdirSync(home);
+    const foreign = http.createServer();
+    await new Promise<void>(resolve => foreign.listen(0, LOOPBACK_HOST, resolve));
+    const port = (foreign.address() as AddressInfo).port;
+    const portFile = path.join(home, 'reader-port');
+    fs.writeFileSync(portFile, String(port));
+    try {
+      const daemon = spawnDaemon(home);
+      await expect(daemon.port).rejects.toThrow(String(port));
+      expect(readState(home)).toBeNull();
+      expect(fs.readFileSync(portFile, 'utf8')).toBe(String(port));
+    } finally {
+      await new Promise<void>(resolve => foreign.close(() => resolve()));
+    }
+  });
+
   it('stdout {port} → server.json → /health → /api/doc → статика → stop убирает state', async () => {
     const home = path.join(tmp, 'run-1');
     const d = spawnDaemon(home);
