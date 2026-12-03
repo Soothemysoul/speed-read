@@ -13,7 +13,7 @@
 Понадобятся Node.js 22.18 или новее и npm. Установите читалку из релиза, затем передайте ей имя своего документа.
 
 ```sh
-npm install --global https://github.com/Soothemysoul/speed-read/releases/download/v1.1.0/speed-read-1.1.0.tgz
+npm install --global https://github.com/Soothemysoul/speed-read/releases/download/v1.1.1/speed-read-1.1.1.tgz
 sr заметки.md
 ```
 
@@ -38,6 +38,8 @@ sr library
 ```
 
 Флаг `--adapted` означает, что текст готов к чтению. При `--no-open` команда печатает ссылку последней строкой. Для библиотеки подходят непустые файлы `.md` или `.txt` до 2 МиБ.
+
+Читалка запоминает порт, поэтому сохранённые ссылки работают и после перезапуска. Если сервер остановлен, запустите `sr library` и обновите вкладку с сохранённой ссылкой.
 
 ## Исходный текст и ИИ-адаптация
 
