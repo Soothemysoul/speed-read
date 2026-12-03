@@ -4,9 +4,11 @@
 
 Читалка для локальных файлов Markdown. Слова сменяют друг друга в одной точке экрана. В каждом слове подсвечена буква, на которой можно удерживать взгляд. На заголовках читалка делает паузу, а таблицы, код и ссылки можно открыть отдельно.
 
-[![Открыть русскую демонстрацию: чтение со скоростью 425–500 слов в минуту](docs/media/preview-ru.gif)](https://soothemysoul.github.io/speed-read/media/demo-ru.mp4)
+[![Открыть русскую демонстрацию: чтение со скоростью 425–500 слов в минуту](docs/media/preview-ru.gif)](https://soothemysoul.github.io/speed-read/media/demo-ru.mp4?voice=kseniya)
 
-[Смотреть 27-секундное видео с русской озвучкой и субтитрами](https://soothemysoul.github.io/speed-read/media/demo-ru.mp4) · [Скачать MP4](https://github.com/Soothemysoul/speed-read/releases/download/v1.1.0/demo-ru.mp4)
+[Смотреть 27-секундное видео с русской озвучкой и субтитрами](https://soothemysoul.github.io/speed-read/media/demo-ru.mp4?voice=kseniya) · [Скачать MP4](https://github.com/Soothemysoul/speed-read/releases/latest/download/demo-ru.mp4)
+
+Диктор — «Ксения» из [Silero Models](https://github.com/snakers4/silero-models). Русская видеодемонстрация распространяется по [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/deed.ru).
 
 ## Открыть первый файл
 
