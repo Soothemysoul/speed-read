@@ -12,10 +12,10 @@ The reader interface and CLI messages are in Russian. You can play an English or
 
 ## Read your first file
 
-Install the built CLI from the v1.1.0 GitHub Release with Node.js 22.18 or newer and npm. In a directory containing a Markdown file, run the following commands.
+Install the built CLI from the v1.1.1 GitHub Release with Node.js 22.18 or newer and npm. In a directory containing a Markdown file, run the following commands.
 
 ```sh
-npm install --global https://github.com/Soothemysoul/speed-read/releases/download/v1.1.0/speed-read-1.1.0.tgz
+npm install --global https://github.com/Soothemysoul/speed-read/releases/download/v1.1.1/speed-read-1.1.1.tgz
 sr README.md
 ```
 
@@ -56,6 +56,8 @@ sr library
 ```
 
 The library accepts `.md` and `.txt`. Entries added without `--adapted` request AI adaptation when opened. [Library commands](docs/usage.md#reading-library)
+
+Saved links use the same local port after a restart. If the reader is stopped, run `sr library`, then reload the saved link.
 
 ## Privacy and optional AI
 
