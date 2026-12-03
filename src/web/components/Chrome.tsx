@@ -10,6 +10,7 @@ import {
   type ReactElement,
   type ReactNode,
 } from 'react';
+import { SETTINGS_PANEL_CSS } from './settings-panel-style.ts';
 import { createPortal } from 'react-dom';
 import { clampWpm } from '../../core/engine.ts';
 import type { BoundaryMode } from '../../core/types.ts';
@@ -215,11 +216,6 @@ export const CHROME_CSS = `
 .chip{border:1px solid #2a3140;background:#12151c;color:#aab6c2;border-radius:16px;padding:5px 12px;font:inherit;font-size:12px;cursor:pointer}
 .chip.on{border-color:#eef2f6;background:#eef2f6;color:#12151c;font-weight:600}
 input[type=range]{width:150px;accent-color:#7fd1ae}
-/* чипы/слайдер панели наследуют палитру (в макете чипы вне .app — hex захардкожены) */
-.settings-panel .chip{border-color:var(--line);background:var(--bg);color:var(--dim)}
-.settings-panel .chip.on{border-color:var(--text);background:var(--text);color:var(--bg)}
-.settings-panel input[type=range]{accent-color:var(--prog)}
-/* — ниже — обвязка панели настроек (в макете её нет: это drawer поверх) — */
 /* приёмка 2026-11-13: safe center — высокая карточка не отрезает .hd (drag-ручка);
    2-я декларация — страховка для движков без ключевому: неподдерживающие игнорят её
    и остаются на center выше. min-height: --chrome-min-offset — дефолт 70px = SPA
@@ -231,15 +227,7 @@ input[type=range]{width:150px;accent-color:#7fd1ae}
    плеера; отступ над её border-top-разделителем (он в .tabs, Reader) читает её
    как «нижний ящик», а не часть контролов */
 .app>.tabs{margin-top:10px}
-.settings-panel{position:fixed;top:0;right:0;height:100%;width:min(320px,88vw);background:var(--panel);border-left:1px solid var(--line);color:var(--text);padding:14px;display:flex;flex-direction:column;gap:14px;z-index:40;font:400 13px 'Golos Text',system-ui,sans-serif;box-shadow:-20px 0 60px rgb(0 0 0/.5);overflow-y:auto}
-.panel-scrim{position:fixed;inset:0;background:rgb(0 0 0/.45);z-index:30}
-.settings-panel h2{font-size:12px;letter-spacing:.12em;text-transform:uppercase;color:var(--dim);display:flex;justify-content:space-between;align-items:center}
-.prow{display:flex;justify-content:space-between;align-items:center;gap:10px;font-size:12.5px;color:var(--dim)}
-.prow .v{font:700 13px 'IBM Plex Mono';color:var(--prog)}
-.settings-panel select{background:var(--bg);color:var(--text);border:1px solid var(--line);border-radius:8px;padding:4px 6px;font:inherit;font-size:12px}
-.settings-panel .chips{display:flex;flex-wrap:wrap;gap:6px}
-.settings-panel .stack{display:flex;flex-direction:column;gap:6px}
-.settings-panel kbd{font:500 10px 'IBM Plex Mono';color:var(--dim);border:1px solid var(--line);border-radius:4px;padding:1px 4px}
+${SETTINGS_PANEL_CSS}
 /* — план 3.5 T5 «театр» (решение №9): на время воспроизведения хром тонет,
    hover будит конкретный блок; жёлтая кромка табов гаснет; wpm-счётчик —
    динамическая метрика — скрыт, но fixed-слот (min-width) держит макет.
@@ -443,7 +431,7 @@ function AdaptModelSection(): ReactElement {
     });
   };
 
-  const title = <span className="prow">Модель ИИ-адаптации</span>;
+  const title = <h3>Модель ИИ-адаптации</h3>;
   if (phase.kind === 'loading') {
     return (
       <div className="stack" data-testid="adapt-model-section">
@@ -525,7 +513,8 @@ function AdaptModelSection(): ReactElement {
               data-testid="adapt-model-input"
               type="text"
               maxLength={120}
-              placeholder="имя модели"
+              aria-label="Имя модели"
+              placeholder="Имя модели"
               value={manual ?? editing.model}
               onChange={(e) => setManual(e.target.value)}
             />
@@ -593,293 +582,317 @@ export function SettingsPanel({ settings, onPatch, onClose }: SettingsPanelProps
       }),
     });
   };
+  const closeRef = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    const opener = document.activeElement;
+    closeRef.current?.focus({ preventScroll: true });
+    return () => {
+      if (opener instanceof HTMLElement && opener.isConnected) opener.focus({ preventScroll: true });
+    };
+  }, []);
   return (
     <>
       <div className="panel-scrim" data-testid="panel-scrim" onClick={onClose} />
-      <aside className="settings-panel" data-testid="settings-panel" role="dialog" aria-label="Настройки">
-        <h2>
-          Настройки
-          <button className="iconbtn" data-testid="panel-close" title="Esc — закрыть" onClick={onClose}>
+      <aside
+        className="settings-panel"
+        data-testid="settings-panel"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="sr-settings-title"
+        onKeyDown={(e) => {
+          if (e.key !== 'Tab') return;
+          const controls = e.currentTarget.querySelectorAll<HTMLElement>('button:enabled,input:enabled,select:enabled');
+          const first = controls[0];
+          const last = controls[controls.length - 1];
+          if (e.shiftKey && e.target === first) {
+            e.preventDefault();
+            last?.focus();
+          } else if (!e.shiftKey && e.target === last) {
+            e.preventDefault();
+            first?.focus();
+          }
+        }}
+      >
+        <header className="settings-head">
+          <h2 id="sr-settings-title">Настройки</h2>
+          <button ref={closeRef} className="iconbtn" data-testid="panel-close" aria-label="Закрыть настройки" title="Esc — закрыть" onClick={onClose}>
             ✕
           </button>
-        </h2>
-
-        <div className="stack">
-          <label className="prow" htmlFor="sr-wpm">
-            Скорость по умолчанию
-            <span className="v" data-testid="wpm-default-value">
-              {settings.wpm}
-            </span>
-          </label>
-          <input
-            id="sr-wpm"
-            data-testid="set-wpm"
-            type="range"
-            min={MIN_WPM}
-            max={MAX_WPM}
-            step={WPM_STEP}
-            value={settings.wpm}
-            onChange={(e) => onPatch({ wpm: Number(e.target.value) })}
-          />
-        </div>
-
-        <label className="prow">
-          Границы разделов
-          <select
-            data-testid="set-boundary"
-            value={settings.boundary}
-            onChange={(e) => onPatch({ boundary: e.target.value as BoundaryMode })}
-          >
-            {BOUNDARY_OPTIONS.map((o) => (
-              <option key={o.value} value={o.value}>
-                {o.label}
-              </option>
-            ))}
-          </select>
-        </label>
-
-        <label className="prow" htmlFor="sr-auto">
-          авто-тайминги (пунктуация)
-          <input
-            id="sr-auto"
-            data-testid="set-auto"
-            type="checkbox"
-            checked={settings.autoTiming}
-            onChange={(e) => onPatch({ autoTiming: e.target.checked })}
-          />
-        </label>
-
-        <div className="stack">
-          <span className="prow">Палитра</span>
-          <div className="chips">
-            {PALETTE_ORDER.map((k) => (
-              <button
-                key={k}
-                className={'chip' + (settings.palette === k ? ' on' : '')}
-                data-testid={`set-palette-${k}`}
-                title={PALETTES[k].orp}
-                onClick={() => onPatch({ palette: k })}
-              >
-                {PALETTE_NAMES[k]}
-              </button>
-            ))}
-          </div>
-        </div>
-
-        {/* план 3.5 T3 (решения №2/8/9/10): политика сцены и режимы */}
-        <div className="stack">
-          <label className="prow" htmlFor="sr-budget">
-            Бюджет поля, букв
-            <span className="v" data-testid="budget-value">
-              {settings.fieldBudget}
-            </span>
-          </label>
-          <input
-            id="sr-budget"
-            data-testid="set-budget"
-            type="range"
-            min={FIELD_BUDGET_MIN}
-            max={FIELD_BUDGET_MAX}
-            step={1}
-            value={settings.fieldBudget}
-            onChange={(e) => onPatch({ fieldBudget: Number(e.target.value) })}
-          />
-        </div>
-
-        <div className="stack">
-          <label className="prow" htmlFor="sr-floor">
-            Минимальный кегль, px
-            <span className="v" data-testid="floor-value">
-              {settings.fitFloor}
-            </span>
-          </label>
-          <input
-            id="sr-floor"
-            data-testid="set-floor"
-            type="range"
-            min={FIT_FLOOR_MIN}
-            max={FIT_FLOOR_MAX}
-            step={1}
-            value={settings.fitFloor}
-            onChange={(e) => onPatch({ fitFloor: Number(e.target.value) })}
-          />
-        </div>
-
-        {/* приёмка 2026-11-13: свободный слайдер высоты сцены 130..500 (был select) */}
-        <div className="stack">
-          <label className="prow" htmlFor="sr-stage-height">
-            Высота сцены
-            <span className="v" data-testid="stage-height-value">
-              {settings.stageHeight} px
-            </span>
-          </label>
-          <input
-            id="sr-stage-height"
-            data-testid="set-stage-height"
-            type="range"
-            min={STAGE_HEIGHT_MIN}
-            max={STAGE_HEIGHT_MAX}
-            step={10}
-            value={settings.stageHeight}
-            onChange={(e) => onPatch({ stageHeight: Number(e.target.value) })}
-          />
-        </div>
-
-        {/* приёмка 2026-11-13: uiScale — zoom корня Chrome; pauseScale — сила пауз */}
-        <div className="stack">
-          <label className="prow" htmlFor="sr-ui-scale">
-            Масштаб интерфейса
-            <span className="v" data-testid="ui-scale-value">
-              {formatScale(settings.uiScale)}
-            </span>
-          </label>
-          <input
-            id="sr-ui-scale"
-            data-testid="set-ui-scale"
-            type="range"
-            min={UI_SCALE_MIN}
-            max={UI_SCALE_MAX}
-            step={0.05}
-            value={settings.uiScale}
-            onChange={(e) => onPatch({ uiScale: Number(e.target.value) })}
-          />
-        </div>
-
-        <div className="stack">
-          <label className="prow" htmlFor="sr-pause-scale">
-            Длительность пауз
-            <span className="v" data-testid="pause-scale-value">
-              {formatScale(settings.pauseScale)}
-            </span>
-          </label>
-          <input
-            id="sr-pause-scale"
-            data-testid="set-pause-scale"
-            type="range"
-            min={PAUSE_SCALE_MIN}
-            max={PAUSE_SCALE_MAX}
-            step={0.05}
-            value={settings.pauseScale}
-            onChange={(e) => onPatch({ pauseScale: Number(e.target.value) })}
-          />
-        </div>
-
-        <div className="stack">
-          <label className="prow" htmlFor="sr-panel-width">
-            Ширина панели
-            <span className="v" data-testid="panel-width-value">
-              {settings.panelWidth} px
-            </span>
-          </label>
-          <input
-            id="sr-panel-width"
-            data-testid="set-panel-width"
-            type="range"
-            min={PANEL_WIDTH_MIN}
-            max={PANEL_WIDTH_MAX}
-            step={10}
-            value={settings.panelWidth}
-            onChange={(e) => onPatch({ panelWidth: Number(e.target.value) })}
-          />
-        </div>
-
-        {/* приёмка 2026-11-13 (#3): пресеты экрана — имя + uiScale/stageHeight/panelWidth */}
-        <div className="stack" data-testid="presets-section">
-          <span className="prow">Пресеты экрана</span>
-          <span className="prow" data-testid="presets-current">
-            {formatScale(settings.uiScale)} · {settings.stageHeight} px · {settings.panelWidth} px
-          </span>
-          <div className="chips">
-            <input
-              data-testid="preset-name"
-              type="text"
-              maxLength={PRESET_NAME_MAX}
-              placeholder="имя пресета"
-              value={draft}
-              onChange={(e) => setDraft(e.target.value)}
-            />
-            <button
-              className="chip"
-              data-testid="preset-save"
-              disabled={draft.trim() === ''}
-              onClick={() => {
-                savePreset(draft);
-                setDraft('');
-              }}
-            >
-              Сохранить как…
-            </button>
-          </div>
-          {settings.presets.map((p, i) => (
-            <div className="chips" key={p.name}>
-              <button
-                className="chip"
-                data-testid={`preset-apply-${i}`}
-                title="Применить пресет"
-                onClick={() =>
-                  onPatch({ uiScale: p.uiScale, stageHeight: p.stageHeight, panelWidth: p.panelWidth })
-                }
-              >
-                {p.name}
-              </button>
-              <button
-                className="chip"
-                data-testid={`preset-remove-${i}`}
-                title="Удалить пресет"
-                onClick={() => onPatch({ presets: settings.presets.filter((_, j) => j !== i) })}
-              >
-                ✕
-              </button>
+        </header>
+        <div className="settings-scroll">
+          <section className="settings-section settings-speed">
+            <label htmlFor="sr-wpm">Скорость по умолчанию</label>
+            <div className="settings-speed-reading">
+              <strong data-testid="wpm-default-value">{settings.wpm}</strong>
+              <span>слов/мин</span>
             </div>
-          ))}
+            <input
+              id="sr-wpm"
+              data-testid="set-wpm"
+              type="range"
+              min={MIN_WPM}
+              max={MAX_WPM}
+              step={WPM_STEP}
+              value={settings.wpm}
+              aria-valuetext={settings.wpm + ' слов в минуту'}
+              style={{ '--speed-fill': ((settings.wpm - MIN_WPM) / (MAX_WPM - MIN_WPM)) * 100 + '%' } as CSSProperties}
+              onChange={(e) => onPatch({ wpm: Number(e.target.value) })}
+            />
+            <div className="settings-range-ends" aria-hidden="true"><span>{MIN_WPM}</span><span>{MAX_WPM}</span></div>
+          </section>
+          <section className="settings-section">
+            <h3>Чтение</h3>
+            <label className="prow">
+              Границы разделов
+              <select
+                data-testid="set-boundary"
+                value={settings.boundary}
+                onChange={(e) => onPatch({ boundary: e.target.value as BoundaryMode })}
+              >
+                {BOUNDARY_OPTIONS.map((o) => (
+                  <option key={o.value} value={o.value}>
+                    {o.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="prow setting-toggle" htmlFor="sr-auto">
+              Учитывать пунктуацию
+              <input
+                id="sr-auto"
+                data-testid="set-auto"
+                type="checkbox"
+                checked={settings.autoTiming}
+                onChange={(e) => onPatch({ autoTiming: e.target.checked })}
+              />
+            </label>
+            <div className="stack">
+              <label className="prow" htmlFor="sr-pause-scale">
+                Длительность пауз
+                <span className="v" data-testid="pause-scale-value">
+                  {formatScale(settings.pauseScale)}
+                </span>
+              </label>
+              <input
+                id="sr-pause-scale"
+                data-testid="set-pause-scale"
+                type="range"
+                min={PAUSE_SCALE_MIN}
+                max={PAUSE_SCALE_MAX}
+                step={0.05}
+                value={settings.pauseScale}
+                onChange={(e) => onPatch({ pauseScale: Number(e.target.value) })}
+              />
+            </div>
+            <label className="prow setting-toggle" htmlFor="sr-static-halt">
+              Останавливаться на таблицах и коде
+              <input
+                id="sr-static-halt"
+                data-testid="set-static-halt"
+                type="checkbox"
+                checked={settings.staticHalt}
+                onChange={(e) => onPatch({ staticHalt: e.target.checked })}
+              />
+            </label>
+          </section>
+          <section className="settings-section">
+            <h3>Палитра</h3>
+            <div className="settings-palettes" role="group" aria-label="Палитра">
+              {PALETTE_ORDER.map((k) => {
+                const palette = PALETTES[k];
+                const selected = settings.palette === k;
+                return (
+                  <button
+                    key={k}
+                    className={'settings-palette' + (selected ? ' on' : '')}
+                    data-testid={`set-palette-${k}`}
+                    aria-label={PALETTE_NAMES[k]}
+                    aria-pressed={selected}
+                    style={{ backgroundColor: palette.bg, color: palette.text }}
+                    onClick={() => onPatch({ palette: k })}
+                  >
+                    <span className="settings-sample" aria-hidden="true">сл<span style={{ color: palette.orp }}>о</span>во</span>
+                    <span className="settings-palette-name">{PALETTE_NAMES[k].slice(2)}</span>
+                    {selected && <span className="settings-selected" aria-hidden="true">✓</span>}
+                  </button>
+                );
+              })}
+            </div>
+          </section>
+          <section className="settings-section">
+            <h3>Экран</h3>
+            <label className="prow">
+              Направляющие
+              <select
+                data-testid="set-stage-guides"
+                value={settings.stageGuides}
+                onChange={(e) => onPatch({ stageGuides: e.target.value as StageGuides })}
+              >
+                {STAGE_GUIDE_OPTIONS.map((o) => (
+                  <option key={o.value} value={o.value}>
+                    {o.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="prow setting-toggle" htmlFor="sr-theater">
+              Приглушать интерфейс при чтении
+              <input
+                id="sr-theater"
+                data-testid="set-theater"
+                type="checkbox"
+                checked={settings.theater}
+                onChange={(e) => onPatch({ theater: e.target.checked })}
+              />
+            </label>
+            <div className="stack">
+              <label className="prow" htmlFor="sr-budget">
+                Размер поля, букв
+                <span className="v" data-testid="budget-value">
+                  {settings.fieldBudget}
+                </span>
+              </label>
+              <input
+                id="sr-budget"
+                data-testid="set-budget"
+                type="range"
+                min={FIELD_BUDGET_MIN}
+                max={FIELD_BUDGET_MAX}
+                step={1}
+                value={settings.fieldBudget}
+                onChange={(e) => onPatch({ fieldBudget: Number(e.target.value) })}
+              />
+            </div>
+            <div className="stack">
+              <label className="prow" htmlFor="sr-floor">
+                Минимальный кегль, px
+                <span className="v" data-testid="floor-value">
+                  {settings.fitFloor}
+                </span>
+              </label>
+              <input
+                id="sr-floor"
+                data-testid="set-floor"
+                type="range"
+                min={FIT_FLOOR_MIN}
+                max={FIT_FLOOR_MAX}
+                step={1}
+                value={settings.fitFloor}
+                onChange={(e) => onPatch({ fitFloor: Number(e.target.value) })}
+              />
+            </div>
+            <div className="stack">
+              <label className="prow" htmlFor="sr-stage-height">
+                Высота сцены
+                <span className="v" data-testid="stage-height-value">
+                  {settings.stageHeight} px
+                </span>
+              </label>
+              <input
+                id="sr-stage-height"
+                data-testid="set-stage-height"
+                type="range"
+                min={STAGE_HEIGHT_MIN}
+                max={STAGE_HEIGHT_MAX}
+                step={10}
+                value={settings.stageHeight}
+                onChange={(e) => onPatch({ stageHeight: Number(e.target.value) })}
+              />
+            </div>
+            <div className="stack">
+              <label className="prow" htmlFor="sr-ui-scale">
+                Масштаб интерфейса
+                <span className="v" data-testid="ui-scale-value">
+                  {formatScale(settings.uiScale)}
+                </span>
+              </label>
+              <input
+                id="sr-ui-scale"
+                data-testid="set-ui-scale"
+                type="range"
+                min={UI_SCALE_MIN}
+                max={UI_SCALE_MAX}
+                step={0.05}
+                value={settings.uiScale}
+                onChange={(e) => onPatch({ uiScale: Number(e.target.value) })}
+              />
+            </div>
+            <div className="stack">
+              <label className="prow" htmlFor="sr-panel-width">
+                Ширина панели
+                <span className="v" data-testid="panel-width-value">
+                  {settings.panelWidth} px
+                </span>
+              </label>
+              <input
+                id="sr-panel-width"
+                data-testid="set-panel-width"
+                type="range"
+                min={PANEL_WIDTH_MIN}
+                max={PANEL_WIDTH_MAX}
+                step={10}
+                value={settings.panelWidth}
+                onChange={(e) => onPatch({ panelWidth: Number(e.target.value) })}
+              />
+            </div>
+          </section>
+          <section className="settings-section">
+            <h3>Пресеты экрана</h3>
+            <div className="stack" data-testid="presets-section">
+              <span className="settings-summary" data-testid="presets-current">
+                {formatScale(settings.uiScale)} · {settings.stageHeight} px · {settings.panelWidth} px
+              </span>
+              <div className="chips">
+                <input
+                  data-testid="preset-name"
+                  type="text"
+                  maxLength={PRESET_NAME_MAX}
+                  aria-label="Имя пресета"
+                  placeholder="Имя пресета"
+                  value={draft}
+                  onChange={(e) => setDraft(e.target.value)}
+                />
+                <button
+                  className="chip"
+                  data-testid="preset-save"
+                  disabled={draft.trim() === ''}
+                  onClick={() => {
+                    savePreset(draft);
+                    setDraft('');
+                  }}
+                >
+                  Сохранить
+                </button>
+              </div>
+              {settings.presets.map((p, i) => (
+                <div className="chips" key={p.name}>
+                  <button
+                    className="chip"
+                    data-testid={`preset-apply-${i}`}
+                    title="Применить пресет"
+                    onClick={() =>
+                      onPatch({ uiScale: p.uiScale, stageHeight: p.stageHeight, panelWidth: p.panelWidth })
+                    }
+                  >
+                    {p.name}
+                  </button>
+                  <button
+                    className="chip"
+                    data-testid={`preset-remove-${i}`}
+                    title="Удалить пресет"
+                    aria-label={'Удалить пресет «' + p.name + '»'}
+                    onClick={() => onPatch({ presets: settings.presets.filter((_, j) => j !== i) })}
+                  >
+                    ✕
+                  </button>
+                </div>
+              ))}
+            </div>
+          </section>
+          <section className="settings-section settings-model">
+            <AdaptModelSection />
+          </section>
         </div>
-
-        {/* §11 п. 14 (приёмка 2026-11-12): вид направляющих. «Точка фиксации» (§11 п. 1)
-            убрана из панели приёмкой 2026-11-13 — поле orpRule живёт в store ('third'). */}
-        <label className="prow">
-          Направляющие
-          <select
-            data-testid="set-stage-guides"
-            value={settings.stageGuides}
-            onChange={(e) => onPatch({ stageGuides: e.target.value as StageGuides })}
-          >
-            {STAGE_GUIDE_OPTIONS.map((o) => (
-              <option key={o.value} value={o.value}>
-                {o.label}
-              </option>
-            ))}
-          </select>
-        </label>
-
-        <label className="prow" htmlFor="sr-theater">
-          «театр» — гасить хром на время чтения
-          <input
-            id="sr-theater"
-            data-testid="set-theater"
-            type="checkbox"
-            checked={settings.theater}
-            onChange={(e) => onPatch({ theater: e.target.checked })}
-          />
-        </label>
-
-        <label className="prow" htmlFor="sr-static-halt">
-          останавливаться на статике (таблицы/код)
-          <input
-            id="sr-static-halt"
-            data-testid="set-static-halt"
-            type="checkbox"
-            checked={settings.staticHalt}
-            onChange={(e) => onPatch({ staticHalt: e.target.checked })}
-          />
-        </label>
-
-        {/* «Модель ИИ-адаптации»: список/POST — из браузера (api.ts), состояние живёт
-            внутри секции; панель затемняется theater-рядом как весь .settings-panel */}
-        <AdaptModelSection />
-
-        <p className="prow">
-          <kbd>Esc</kbd> закрыть · <kbd>␣</kbd> плей/пауза
-        </p>
       </aside>
     </>
   );
@@ -1220,7 +1233,7 @@ export function Chrome({
               data-testid="settings-toggle"
               title="Настройки"
               aria-expanded={open}
-              onClick={iconPress(toggleOpen)}
+              onClick={toggleOpen}
             >
               <Icon path={ICONS.gear} />
             </button>

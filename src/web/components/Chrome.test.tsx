@@ -338,6 +338,25 @@ describe('Chrome: панель настроек — открытие/закры�
     expect(screen.queryByTestId('settings-panel')).toBeNull();
   });
 
+  it('переносит фокус в диалог, удерживает Tab внутри и возвращает фокус на шестерёнку', () => {
+    chrome();
+    const opener = screen.getByTestId('settings-toggle');
+    opener.focus();
+    fireEvent.click(opener);
+    const dialog = screen.getByRole('dialog', { name: 'Настройки' });
+    const close = screen.getByRole('button', { name: 'Закрыть настройки' });
+    expect(document.activeElement).toBe(close);
+    expect(dialog.getAttribute('aria-modal')).toBe('true');
+    fireEvent.keyDown(close, { key: 'Tab', shiftKey: true });
+    const last = document.activeElement!;
+    expect(dialog.contains(last)).toBe(true);
+    expect(last).not.toBe(close);
+    fireEvent.keyDown(last, { key: 'Tab' });
+    expect(document.activeElement).toBe(close);
+    fireEvent.keyDown(close, { key: 'Escape' });
+    expect(document.activeElement).toBe(opener);
+  });
+
   it('клавиатурный гард: Space/стрелки внутри открытой панели НЕ уходят на document (Reader, task 11)', () => {
     const global = vi.fn();
     document.addEventListener('keydown', global);
@@ -656,6 +675,8 @@ describe('Chrome: панель настроек — поля и store', () => {
     expect(PALETTE_ORDER).toEqual(['A', 'B', 'C', 'D', 'E', 'F']);
     const chips = PALETTE_ORDER.map((k) => screen.getByTestId(`set-palette-${k}`));
     expect(chips).toHaveLength(6);
+    expect(chips[0].getAttribute('aria-pressed')).toBe('true');
+    expect(chips[1].getAttribute('aria-pressed')).toBe('false');
     expect(chips[0].className).toContain('on');
     expect(chips[1].className).not.toContain('on');
 

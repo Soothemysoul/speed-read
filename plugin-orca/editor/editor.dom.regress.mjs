@@ -607,14 +607,16 @@ if (byTestId('settings-panel')) fail('Esc не закрыл панель нас�
   if (root.querySelector('.settings-panel')) fail('внутри .chrome найден .settings-panel — panel снова in-tree');
   if (byTestId('panel-scrim').parentElement !== d.body) fail('scrim панели не в body (portal неполный)');
   if (root.dataset.panelOpen !== 'true') fail('data-panel-open уехал с корня Chrome — гард Reader (querySelector с document) сломан');
-  // z-порядок из бандла: drawer —Attached-sheet (30), панель поверх (40)
-  const bundleCss2 = [...d.querySelectorAll('style')].map((s) => s.textContent).join('');
-  const panelRule = bundleCss2.split('\n').find((l) => l.startsWith('.settings-panel{')) ?? '';
-  const drawerRule2 = bundleCss2.split('\n').find((l) => l.startsWith('.drawer{')) ?? '';
-  const zOf = (rule) => Number(rule.match(/z-index:(\d+)/)?.[1] ?? '0');
-  if (!/position:fixed/.test(panelRule)) fail('CHROME_CSS: .settings-panel без position:fixed — вне zoom-контейнера не viewport-слой');
-  if (!(zOf(panelRule) > zOf(drawerRule2))) {
-    fail(`z-порядок поехал: panel z=${zOf(panelRule)} !> drawer z=${zOf(drawerRule2)}`);
+  // Полка сейчас закрыта. Применяем её стили к такому же portal-узлу для сравнения слоёв.
+  const drawerLayer = d.createElement('div');
+  drawerLayer.className = 'drawer';
+  d.body.append(drawerLayer);
+  const drawerZ = w.getComputedStyle(drawerLayer).zIndex;
+  drawerLayer.remove();
+  const panelStyle = w.getComputedStyle(panel2);
+  if (panelStyle.position !== 'fixed') fail('Панель настроек должна оставаться привязанной к viewport');
+  if (drawerZ === '' || !(Number(panelStyle.zIndex) > Number(drawerZ))) {
+    fail(`z-порядок поехал: panel z=${panelStyle.zIndex} !> drawer z=${drawerZ}`);
   }
   // вернуть масштаб (дальнейшие секции живут при zoom 1.2 из пресета) и закрыть
   setRange(slider, 1.2);
