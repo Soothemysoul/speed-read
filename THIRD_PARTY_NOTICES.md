@@ -8,3 +8,9 @@ Speed Read distributes two font families for offline use in the web reader and t
 | [IBM Plex Mono](https://github.com/IBM/plex) | IBM Corp. (2017) | [OFL 1.1](licenses/fonts/IBM-Plex-Mono-OFL.txt) |
 
 The JavaScript dependencies declared in the package manifests retain their respective licenses. The distribution includes the license notices emitted by the web bundler where applicable.
+
+## Russian demo narration
+
+The Russian demo uses the `kseniya` voice from [Silero Models](https://github.com/snakers4/silero-models), Russian TTS model `v5_5_ru`. The project synthesized the narration, timed the five lines to the screen recording, and mixed them for the video.
+
+The Russian demo MP4, including its narration, is distributed under [Creative Commons Attribution–NonCommercial–ShareAlike 4.0 International](https://creativecommons.org/licenses/by-nc-sa/4.0/). See the [upstream model license](https://github.com/snakers4/silero-models/blob/e382298387332f2bf461fe6eadfde99104611b0c/LICENSE). The speed-read application code uses the [MIT License](LICENSE).
