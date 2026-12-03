@@ -14,3 +14,7 @@ The JavaScript dependencies declared in the package manifests retain their respe
 The Russian demo uses the `kseniya` voice from [Silero Models](https://github.com/snakers4/silero-models), Russian TTS model `v5_5_ru`. The project synthesized the narration, timed the five lines to the screen recording, and mixed them for the video.
 
 The Russian demo MP4, including its narration, is distributed under [Creative Commons Attribution–NonCommercial–ShareAlike 4.0 International](https://creativecommons.org/licenses/by-nc-sa/4.0/). See the [upstream model license](https://github.com/snakers4/silero-models/blob/e382298387332f2bf461fe6eadfde99104611b0c/LICENSE). The speed-read application code uses the [MIT License](LICENSE).
+
+## English demo narration
+
+The English demo was narrated locally using Hexgrad’s [Kokoro‑82M v1.0](https://huggingface.co/hexgrad/Kokoro-82M/tree/f3ff3571791e39611d31c381e3a41a3af07b4987) with the American English voice [`af_heart`](https://huggingface.co/hexgrad/Kokoro-82M/blob/f3ff3571791e39611d31c381e3a41a3af07b4987/VOICES.md). The model is licensed under Apache 2.0. The five lines were synthesized, timed and mixed for this recording.

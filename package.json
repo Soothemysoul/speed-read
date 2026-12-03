@@ -59,6 +59,7 @@
     "dist/server",
     "dist/shared",
     "dist/web",
+    "skills/speed-read-inbox/SKILL.md",
     "LICENSE",
     "THIRD_PARTY_NOTICES.md",
     "licenses/fonts/*.txt"

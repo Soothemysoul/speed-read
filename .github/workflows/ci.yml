@@ -53,7 +53,19 @@ jobs:
           test -s "$install_dir/node_modules/speed-read/THIRD_PARTY_NOTICES.md"
           test -s "$install_dir/node_modules/speed-read/licenses/fonts/Golos-Text-OFL.txt"
           test -s "$install_dir/node_modules/speed-read/licenses/fonts/IBM-Plex-Mono-OFL.txt"
-          SPEEDREAD_HOME="$install_dir/state" "$install_dir/node_modules/.bin/sr" --list
+          sr="$install_dir/node_modules/.bin/sr"
+          export SPEEDREAD_HOME="$install_dir/state" CLAUDE_CONFIG_DIR="$install_dir/agent"
+          "$sr" --version
+          "$sr" setup --agent claude
+          "$sr" setup --agent claude
+          cmp skills/speed-read-inbox/SKILL.md "$CLAUDE_CONFIG_DIR/skills/speed-read-inbox/SKILL.md"
+          cd "$install_dir"
+          trap '"$sr" stop' EXIT
+          printf '%s\n' '# First read' 'A local reading test.' > hello.md
+          url=$("$sr" hello.md --url-only)
+          [[ "$url" == http://127.0.0.1:*/#/read?file=* ]]
+          curl -fsS "${url%%/#*}/health" > /dev/null
+          curl -fsS --get --data-urlencode "path=$PWD/hello.md" "${url%%/#*}/api/doc" | grep -F 'A local reading test.'
       - name: OpenCode plugin
         run: |
           npm --prefix plugin-opencode ci

@@ -299,10 +299,12 @@ describe('собранный sr', () => {
     const fixture = fs.mkdtempSync(path.join(ROOT, 'node_modules', '.sr-cli-test-'));
     try {
       fs.copyFileSync(path.join(ROOT, 'package.json'), path.join(fixture, 'package.json'));
+      const fixtureDist = path.join(fixture, 'dist');
+      fs.mkdirSync(fixtureDist);
       for (const dir of ['cli', 'server', 'shared']) {
-        fs.cpSync(dist(dir), path.join(fixture, dir), { recursive: true });
+        fs.cpSync(dist(dir), path.join(fixtureDist, dir), { recursive: true });
       }
-      const result = sr(['--help'], path.join(fixture, 'cli', 'index.js'));
+      const result = sr(['--help'], path.join(fixtureDist, 'cli', 'index.js'));
       expect(result.status, result.stderr).toBe(0);
       expect(result.stdout).toContain('Usage: sr');
       expect(fs.existsSync(dist('web', 'index.html'))).toBe(true);
