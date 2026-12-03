@@ -15,9 +15,9 @@ export default defineConfig({
   // шрифты лежат рядом (editor/fonts) и грузятся кадром по относительному URL,
   // публичной директории у редактора нет
   publicDir: false,
-  // The host generates its typecheck config on desktop. esbuild only needs JSX
-  // settings when bundling the editor on a clean checkout or CI runner.
-  esbuild: { jsx: 'automatic', tsconfigRaw: '{}' },
+  // Orca generates its own typecheck config on desktop. The browser bundle
+  // can use the reader's checked-in React JSX settings in any checkout.
+  tsconfig: '../../tsconfig.web.json',
   // lib-режим vite не подставляет NODE_ENV сам (это делает только app-сборка),
   // а в Орка-кадре нет process — react/react-dom бандлы падали на
   // `process.env.NODE_ENV` (ReferenceError → чисто тёмный экран). Заменяем
