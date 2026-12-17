@@ -235,7 +235,7 @@ export function Library({ fetchImpl, removeFetchImpl }: LibraryProps): ReactElem
     body = (
       <div className="lib-hint" data-testid="lib-empty">
         Библиотека пуста. Положите первый материал командой:
-        <code>sr inbox push ответ.md --kind answer --no-open</code>
+        <code>sr inbox push ответ.md --kind answer --requested --no-open</code>
       </div>
     );
   } else {

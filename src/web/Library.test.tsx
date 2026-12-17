@@ -236,7 +236,7 @@ describe('Library: пусто и ошибка', () => {
     await settle();
     const empty = screen.getByTestId('lib-empty');
     expect(empty.textContent).toContain('Библиотека пуста');
-    expect(empty.querySelector('code')?.textContent).toBe('sr inbox push ответ.md --kind answer --no-open');
+    expect(empty.querySelector('code')?.textContent).toBe('sr inbox push ответ.md --kind answer --requested --no-open');
   });
 
   it('404 → error-state с причиной и кнопкой «повторить»', async () => {

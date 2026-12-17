@@ -176,6 +176,22 @@ describe('formatAddedAt / formatLibraryTable', () => {
 // ── sr inbox push ───────────────────────────────────────────────────────────
 
 describe('sr inbox push', () => {
+  it.each(['answer', 'spec'])('requires an explicit request for %s in on-demand mode', async kind => {
+    const t = inboxDeps();
+    const args = ['inbox', 'push', 'copy.md', '--kind', kind, '--adapted', '--no-open'];
+    expect(await main(['mode', 'on-demand'], t.deps)).toBe(0);
+    expect(await main(args, t.deps)).toBe(1);
+    expect(t.deps.errLines.at(-1)).toContain('--requested');
+    expect(t.httpCalls).toEqual([]);
+    expect(t.syncCalls).toEqual([]);
+    expect(t.deps.lines).toEqual(['on-demand']);
+
+    expect(await main([...args, '--requested'], t.deps)).toBe(0);
+    expect(t.deps.lines.at(-1)).toBe(libraryReadUrl('http://127.0.0.1:4321', ITEM.path, false));
+    expect(await main(args, t.deps)).toBe(1);
+    expect(t.httpCalls.filter(c => c.init?.method === 'POST')).toHaveLength(1);
+  });
+
   it('happy: POST контракта, строка «добавлено», браузер с adapt=1', async () => {
     const t = inboxDeps({ gitRoot: 'C:\\repos\\speed-read' });
     expect(await main(['inbox', 'push', 'answer.md'], t.deps)).toBe(0);

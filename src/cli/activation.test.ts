@@ -3,6 +3,7 @@ import path from 'node:path';
 import { beforeEach, afterEach, expect, it, vi } from 'vitest';
 import { runDisable, runEnable, runStatus } from './activation.ts';
 import { ensureServer } from './ensure.ts';
+import { main } from './index.ts';
 import { healthBody, putState, testDeps } from './test-helpers.ts';
 
 let deps: ReturnType<typeof testDeps>;
@@ -13,6 +14,27 @@ beforeEach(() => {
 });
 afterEach(() => {
   fs.rmSync(deps.home, { recursive: true, force: true });
+});
+
+it('keeps publication mode across disable/enable and reports it without starting the reader', async () => {
+  const check = async (args: string[], expected: string) => {
+    expect(await main(args, deps)).toBe(0);
+    expect(deps.lines.at(-1)).toBe(expected);
+  };
+  await check(['mode'], 'auto');
+  await check(['mode', 'on-demand'], 'on-demand');
+  await check(['mode', 'on-demand'], 'on-demand');
+  expect(await main(['mode', 'unknown'], deps)).not.toBe(0);
+  await check(['status'], 'on-demand');
+  expect(await runDisable(deps)).toBe(0);
+  await check(['status'], 'disabled');
+  await check(['mode'], 'on-demand');
+  expect(await runEnable(deps)).toBe(0);
+  await check(['status'], 'on-demand');
+  await check(['mode', 'auto'], 'auto');
+  await check(['status'], 'enabled');
+  expect(deps.spawn).not.toHaveBeenCalled();
+  expect(deps.fetch).not.toHaveBeenCalled();
 });
 
 it('blocks ensure before discovery or spawn when the persistent marker is present', async () => {

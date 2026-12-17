@@ -1,5 +1,6 @@
 import path from 'node:path';
 import type { CliDeps, FetchInit, FetchResponseLike } from './deps.ts';
+import { publicationMode, withActivationLock } from './activation.ts';
 import { ensureServer } from './ensure.ts';
 import { openOrca, openSystemBrowser } from './open.ts';
 import {
@@ -206,6 +207,7 @@ function openUrl(url: string, deps: CliDeps): void {
 // ── команды ─────────────────────────────────────────────────────────────────
 
 export interface PushOptions {
+  requested?: boolean;
   sourceId?: string;
   title?: string;
   kind?: string;
@@ -221,6 +223,19 @@ export async function runInboxPush(
   o: PushOptions,
   deps: CliDeps,
 ): Promise<number> {
+  if (o.requested || (o.kind !== 'answer' && o.kind !== 'spec')) return pushFile(file, o, deps);
+
+  // Serialize automatic pushes with mode changes, including while the daemon starts.
+  return withActivationLock(deps, async () => {
+    if (publicationMode(deps.home) === 'on-demand') {
+      deps.stderr('sr: on-demand — публикация пропущена. Добавляйте --requested только по явной просьбе владельца.');
+      return 1;
+    }
+    return pushFile(file, o, deps);
+  });
+}
+
+async function pushFile(file: string, o: PushOptions, deps: CliDeps): Promise<number> {
   const abs = path.resolve(deps.cwd, file);
   const project = resolveProject(deps, o.project);
 

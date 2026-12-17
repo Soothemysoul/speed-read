@@ -100,11 +100,13 @@ Use this full command path wherever the guide says `sr`, or add its directory to
 
 | What to tell your local assistant | Command | Result |
 | --- | --- | --- |
+| Publish only on request | `sr mode on-demand` | Agents prepare reading copies and links only for explicitly requested material. OpenCode pauses automatic capture and retries. |
+| Restore automatic publication | `sr mode auto` | Restore the default rules for long answers, specs and plans. |
 | Turn off Speed Read | `sr disable` | Stops the reader and suspends document opens, agent publication and OpenCode capture in this profile. |
 | Turn Speed Read back on | `sr enable` | Allows reading and publication again. Open a file or run `sr library` when ready. |
 | Uninstall Speed Read | `sr uninstall` | Stops the reader and removes its global npm installation and managed agent skills. |
 
-`sr status` reports `enabled` or `disabled` without starting the server. `sr stop` just ends the current daemon. Use `sr disable` if it should stay off. With Speed Read disabled, saved links work again after you enable it and open the reader. A normal uninstall keeps your library, config, saved port and cached adaptations in the [state directory](usage.md#local-storage). Customized agent instructions are reported and preserved.
+`sr status` reports `enabled` (automatic), `on-demand` or `disabled` without starting the server. `sr mode` shows the saved publication mode even while disabled. `sr stop` just ends the current daemon. Use `sr disable` if it should stay off. With Speed Read disabled, saved links work again after you enable it and open the reader. A normal uninstall keeps your library, config, saved port and cached adaptations in the [state directory](usage.md#local-storage). Customized agent instructions are reported and preserved.
 
 Use the same CLI and prefix you installed. If you have an npm-linked checkout or multiple prefixes, identify the intended global installation with `npm ls --global --depth=0 --prefix "<prefix>" speed-read` and use `sr uninstall --prefix "<prefix>"` if needed. Removing an npm link leaves the source checkout intact. After uninstall, verify that the package is absent from that prefix; if your shell still resolves `sr`, check whether it belongs to another installation. To reinstall, repeat the install command and configure your assistant again. To upgrade an active installation, use `sr stop` followed by the install command with the original prefix. Run `sr setup --agent <name>` again to update your unmodified v1.2 skill. A custom agent profile set up by v1.2 needs its original profile environment variable during uninstall so the CLI can find it.
 
@@ -112,7 +114,9 @@ Use the same CLI and prefix you installed. If you have an npm-linked checkout or
 
 Скажите своему агенту **«Выключи скорочиталку»**, **«Включи скорочиталку обратно»** или **«Удали Speed Read»**. Агент с доступом к терминалу на вашем компьютере выполнит нужное действие. Вручную можно выполнить соответственно `sr disable`, `sr enable` или `sr uninstall`. В PowerShell используйте `sr.cmd`, если запуск `sr.ps1` заблокирован.
 
-Проверить состояние можно командой `sr status`: `disabled` означает, что читалка выключена, `enabled` — что ею можно пользоваться. После включения откройте файл или запустите `sr library`. Команда `sr stop` годится для разовой остановки сервера.
+Скажите «Публикуй только по запросу» или выполните `sr mode on-demand`. Агент будет готовить копии и ссылки только по прямой просьбе, например «Отправь этот план в читалку». Плагин OpenCode приостановит автоматическое сохранение и повторную отправку. Команда `sr mode auto` возвращает автоматическую публикацию.
+
+Команда `sr status` показывает состояние профиля. При `enabled` действует автоматическая публикация, при `on-demand` — только по запросу, при `disabled` читалка выключена. Команда `sr mode` показывает сохранённый режим даже при выключенной читалке. После включения откройте файл или запустите `sr library`. Команда `sr stop` годится для разовой остановки сервера.
 
 Удаление сохраняет библиотеку, настройки и пользовательские правки навыков. Если использовали собственный npm-каталог, укажите его при необходимости: `sr uninstall --prefix "<каталог>"`. Команда снимает установленную через npm ссылку на исходники, а рабочая копия остаётся. Для повторной установки воспользуйтесь командой из начала инструкции.
 

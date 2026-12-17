@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import { createRequire } from 'node:module';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { Command, Option, InvalidArgumentError, type CommanderError } from 'commander';
+import { Argument, Command, Option, InvalidArgumentError, type CommanderError } from 'commander';
 import {
   validateDocPath,
   DOC_EXT_WHITELIST,
@@ -14,9 +14,9 @@ import { readRecent, type RecentEntry } from '../server/app.ts';
 import { defaultDeps, type CliDeps } from './deps.ts';
 import { ensureServer, stopServer, type EnsureResult } from './ensure.ts';
 import { openOrca, openSystemBrowser } from './open.ts';
-import { LIBRARY_KINDS, runInboxList, runInboxPush, runInboxRm, runLibrary } from './inbox.ts';
+import { LIBRARY_KINDS, runInboxList, runInboxPush, runInboxRm, runLibrary, type PushOptions } from './inbox.ts';
 import { SETUP_AGENTS, runSetup, type SetupAgent } from './setup.ts';
-import { runDisable, runEnable, runStatus } from './activation.ts';
+import { PUBLICATION_MODES, runDisable, runEnable, runMode, runStatus, type PublicationMode } from './activation.ts';
 import { runUninstall } from './uninstall.ts';
 import {
   ADAPT_VALUE,
@@ -35,7 +35,8 @@ import {
  *   sr --last [--adapt] [--wpm <n>] [--url-only]
  *   sr stop
  *   sr --list
- *   sr inbox push <file> [--title T] [--kind answer|spec|doc] [--project P] [--source-id ID] [--adapted] [--no-open]
+ *   sr mode [auto|on-demand]
+ *   sr inbox push <file> [--title T] [--kind answer|spec|doc] [--project P] [--source-id ID] [--requested] [--adapted] [--no-open]
  *   sr inbox list [--json]
  *   sr inbox rm <idPrefix>
  *   sr library
@@ -273,8 +274,14 @@ export async function main(argv: readonly string[], deps: CliDeps): Promise<numb
 
   program
     .command('status')
-    .description('показать, включено ли чтение для текущего профиля')
+    .description('состояние профиля (enabled, on-demand или disabled)')
     .action(() => { code = runStatus(deps); });
+
+  program
+    .command('mode')
+    .description('показать или выбрать режим публикации ответов и документов')
+    .addArgument(new Argument('[mode]', 'автоматически или только по запросу').choices([...PUBLICATION_MODES]))
+    .action(async (mode?: PublicationMode) => { code = await runMode(deps, mode); });
 
   program
     .command('disable')
@@ -315,27 +322,12 @@ export async function main(argv: readonly string[], deps: CliDeps): Promise<numb
     )
     .option('--project <project>', 'имя проекта (по умолчанию — git-root, иначе cwd)')
     .option('--source-id <id>', 'идентификатор хода для повторной публикации ответа')
+    .option('--requested', 'владелец явно попросил опубликовать этот материал (для answer и spec в режиме on-demand)')
     .option('--adapted', 'уже адаптировано агентом — читать как есть, без пайплайна (adapt:false)')
     .option('--no-open', 'напечатать ссылку на документ без открытия читалки')
-    .action(
-      async (
-        file: string,
-        opts: { title?: string; kind?: string; project?: string; sourceId?: string; adapted?: boolean; open: boolean },
-      ) => {
-        code = await runInboxPush(
-          file,
-          {
-            title: opts.title,
-            kind: opts.kind,
-            project: opts.project,
-            sourceId: opts.sourceId,
-            adapted: opts.adapted === true,
-            open: opts.open,
-          },
-          deps,
-        );
-      },
-    );
+    .action(async (file: string, opts: PushOptions) => {
+      code = await runInboxPush(file, opts, deps);
+    });
 
   inbox
     .command('list')
