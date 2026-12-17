@@ -36,15 +36,21 @@ Open the gear icon to change these settings. The browser stores your preferences
 
 ## Reading library
 
+Use `sr mode on-demand` to have your agent prepare a reading copy and share a link only when you ask for a specific answer, spec or plan. For example, say “Send this plan to Speed Read.” The OpenCode plugin also pauses capture and pending deliveries. Run `sr mode` to check the saved preference or `sr mode auto` to restore automatic publication, the default. The preference survives `sr disable` and `sr enable`.
+
+In on-demand mode, add `--requested` to an explicitly requested `--kind answer` or `--kind spec` push. You can still open files, read the library and add ordinary documents directly.
+
 ```sh
 sr inbox push notes.md --title "Reading notes" --kind doc --project examples --adapted --no-open
-sr inbox push proposal.md --kind spec --no-open
+sr inbox push proposal-for-reading.md --kind spec --requested --adapted --no-open
 sr library
 sr inbox list
 sr inbox list --json
 ```
 
 Each entry stores a copy in the state directory. The source must be a nonempty `.md` or `.txt` file up to 2 MiB. With `--no-open`, the last output line is a link to the saved copy. Use `--adapted` for text ready to read as written. Otherwise the reader requests adaptation when you open the entry and falls back to the original when no model is configured.
+
+When publishing a spec or plan, the agent keeps the technical original in the project and prepares a full reading copy before sharing the link. The `proposal-for-reading.md` example publishes that copy.
 
 The supported kinds are `answer`, `spec`, and `doc` (default). The CLI infers the project from the repository or current directory unless you set `--project`. Integrations can supply a stable `--source-id` for the same turn to merge repeated publications and prefer a ready-to-read answer. To remove an entry and its saved copy, run `sr inbox rm <id-prefix>` using a unique prefix from the list. The original source file is separate.
 

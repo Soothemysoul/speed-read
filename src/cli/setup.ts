@@ -10,8 +10,13 @@ export const SETUP_AGENTS = ['codex', 'claude', 'opencode', 'pi'] as const;
 export type SetupAgent = typeof SETUP_AGENTS[number];
 const skillName = 'speed-read-inbox';
 const bundledFile = new URL('../../skills/speed-read-inbox/SKILL.md', import.meta.url);
-// sha256 of the LF-normalized SKILL.md shipped with v1.2.0, before setup tracked installs.
-const legacyDigest = '1eacfaef477a46f10898b2256ecdbaafa42055c2e9712ee2abcddfcd9025f8d8';
+// Match only unmodified, LF-normalized copies shipped in previous releases.
+function isBundledSkill(installed: string | undefined, current: string): boolean {
+  return installed === current ||
+    installed === '1eacfaef477a46f10898b2256ecdbaafa42055c2e9712ee2abcddfcd9025f8d8' || // v1.2.0
+    installed === 'ed9c89a91b245e128931a25af882fb323300616dd9005a20886c1b4f7c8bb412' || // reader-adapted specs
+    installed === 'fc2a322b6e3ac287b2f384344eb529ec8a97e2f36237f657bdd56c0ae2585b9a';   // direct reader links
+}
 
 function configDirectory(agent: SetupAgent, deps: CliDeps, defaults = false): string {
   const home = userHome(deps);
@@ -51,7 +56,7 @@ export function runSetup(agent: SetupAgent, deps: CliDeps): void {
     finish('Skill already installed');
     return;
   }
-  if (existing && installed !== legacyDigest) {
+  if (existing && !isBundledSkill(installed, current)) {
     throw new Error(`Existing skill at ${directory}. Move it aside or merge the bundled SKILL.md manually.`);
   }
   if (existing && (hasLinkedDirectory(directory, deps) || fs.lstatSync(target).isSymbolicLink())) {
@@ -124,7 +129,7 @@ export function prepareRemoveAgentSkills(deps: CliDeps): () => void {
     const lostPackageTarget = entry.isSymbolicLink() && packageLinks.has(directory) &&
       packageLinks.get(directory) === directoryIdentity(directory) &&
       !fs.statSync(directory, { throwIfNoEntry: false });
-    if (installed !== bundled && installed !== legacyDigest && !lostPackageTarget) {
+    if (!isBundledSkill(installed, bundled) && !lostPackageTarget) {
       deps.stdout(`Kept unrecognized or customized skill: ${target}`);
       return;
     }

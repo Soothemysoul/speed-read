@@ -52,6 +52,8 @@ Tell your local assistant **“Turn off Speed Read”** to pause reading and age
 
 ## Keep a reading library
 
+For reading copies and links only when you ask, tell your assistant **“Publish to Speed Read only on request”** or run `sr mode on-demand`. You can then ask “Send this plan to Speed Read.” Run `sr mode` to check your preference or `sr mode auto` to restore automatic publication. [Publication modes and examples](docs/usage.md#reading-library)
+
 Save a copy of a document, including an agent answer or a specification, and reopen it even after moving the original. This example files the README for reading as written and prints a direct link to the saved copy.
 
 ```sh

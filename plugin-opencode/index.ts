@@ -92,12 +92,16 @@ function inboxDir(): string {
 // Keep this on-disk contract in sync with src/cli/activation.ts. The plugin
 // is distributed separately and may outlive individual CLI invocations.
 function enabledNow(): boolean {
-  try {
-    lstatSync(path.join(resolveHome(), 'disabled'));
-    return false;
-  } catch (err) {
-    return (err as NodeJS.ErrnoException).code === 'ENOENT';
+  const home = resolveHome();
+  for (const marker of ['disabled', 'on-demand']) {
+    try {
+      lstatSync(path.join(home, marker));
+      return false;
+    } catch (err) {
+      if ((err as NodeJS.ErrnoException).code !== 'ENOENT') return false;
+    }
   }
+  return true;
 }
 
 async function whileEnabled(work: () => Promise<void>): Promise<void> {

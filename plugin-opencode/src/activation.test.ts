@@ -4,10 +4,10 @@ import path from 'node:path';
 import { expect, it, vi } from 'vitest';
 import plugin from '../index.ts';
 
-it('honors a live toggle in hooks, capture, and pending deliveries', async () => {
+it.each(['disabled', 'on-demand'])('honors %s in hooks, capture, and pending deliveries', async markerName => {
   const home = await fs.mkdtemp(path.join(os.tmpdir(), 'sr-plugin-switch-'));
   const spool = path.join(home, 'inbox-auto');
-  const marker = path.join(home, 'disabled');
+  const marker = path.join(home, markerName);
   const pending = path.join(spool, 'pending.md');
   await fs.mkdir(spool);
   await fs.writeFile(pending, '# Pending');

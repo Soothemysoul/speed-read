@@ -5,6 +5,13 @@ import { isDisabled, setDisabled } from '../server/daemon.ts';
 import type { CliDeps } from './deps.ts';
 import { stopServer } from './ensure.ts';
 
+export const PUBLICATION_MODES = ['auto', 'on-demand'] as const;
+export type PublicationMode = typeof PUBLICATION_MODES[number];
+
+export function publicationMode(home: string): PublicationMode {
+  return fs.lstatSync(path.join(home, 'on-demand'), { throwIfNoEntry: false }) ? 'on-demand' : 'auto';
+}
+
 export async function withActivationLock<T>(deps: CliDeps, action: () => Promise<T>): Promise<T> {
   fs.mkdirSync(deps.home, { recursive: true });
   // The standalone OpenCode plugin takes the same lock for spool writes and delivery.
@@ -19,6 +26,23 @@ export async function withActivationLock<T>(deps: CliDeps, action: () => Promise
   } finally {
     await release();
   }
+}
+
+export async function runMode(deps: CliDeps, mode?: PublicationMode): Promise<number> {
+  if (mode === undefined) {
+    deps.stdout(publicationMode(deps.home));
+    return 0;
+  }
+  return withActivationLock(deps, async () => {
+    const marker = path.join(deps.home, 'on-demand');
+    if (mode === 'auto') {
+      fs.rmSync(marker, { force: true });
+    } else if (publicationMode(deps.home) !== mode) {
+      fs.writeFileSync(marker, '', { flag: 'wx', mode: 0o600 });
+    }
+    deps.stdout(mode);
+    return 0;
+  });
 }
 
 function changeActivation(deps: CliDeps, disabled: boolean): Promise<number> {
@@ -45,6 +69,7 @@ export function runEnable(deps: CliDeps): Promise<number> {
 }
 
 export function runStatus(deps: CliDeps): number {
-  deps.stdout(isDisabled(deps.home) ? 'disabled' : 'enabled');
+  if (isDisabled(deps.home)) deps.stdout('disabled');
+  else deps.stdout(publicationMode(deps.home) === 'on-demand' ? 'on-demand' : 'enabled');
   return 0;
 }
